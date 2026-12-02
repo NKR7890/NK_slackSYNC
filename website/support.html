@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Support &amp; FAQ — SlackSync Help Center</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand"><span class="brand-mark">S</span><span>SlackSync</span></a>
+      <nav class="nav-links" id="navLinks">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="download.html">Download</a>
+        <a href="getting-started.html">Getting Started</a>
+        <a href="privacy.html">Privacy &amp; Security</a>
+        <a href="support.html">Support &amp; FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Toggle theme"></button>
+        <a href="download.html" class="btn btn-primary">Download</a>
+        <button id="mobileMenuBtn" class="icon-btn mobile-menu-btn" type="button" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-header">
+      <div class="container">
+        <span class="pill pill-accent">Troubleshooting &amp; Knowledge Base</span>
+        <h1>Support &amp; Frequently Asked Questions</h1>
+        <p>Find answers about installation, read-only Slack OAuth connections, AI summaries, notifications, and private account controls.</p>
+      </div>
+    </section>
+
+    <section class="section-sm">
+      <div class="container" style="max-width: 860px;">
+        <input id="faqSearch" class="faq-search" type="search" placeholder="Search FAQs (e.g., macOS Gatekeeper, expired token, OpenAI, notifications, delete data)..." aria-label="Search FAQs" />
+
+        <div class="faq-item open">
+          <button class="faq-q" type="button">
+            <span>Installation: macOS says the app is from an unidentified developer — how do I open it?</span>
+            <span>+</span>
+          </button>
+          <div class="faq-a">
+            Drag <strong>SlackSync.app</strong> from the mounted <code>.dmg</code> into your <strong>Applications</strong> folder. Right-click (or Control-click) <strong>SlackSync.app</strong>, choose <strong>Open</strong>, and confirm in the dialog. You can also verify the file&rsquo;s SHA-256 checksum on the <a href="download.html" style="color: var(--accent-hover); text-decoration: underline;">Download Page</a>.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button">
+            <span>Installation: Why are Windows or Linux installers marked &ldquo;Coming Soon&rdquo;?</span>
+            <span>+</span>
+          </button>
+          <div class="faq-a">
+            We strictly publish only builds that have been compiled and tested end-to-end. Verified macOS builds are generated and tested directly on Apple hardware, while Windows and Linux installers remain marked Coming Soon until packaged and verified in their respective OS environments.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button">
+            <span>Slack Connection: What happens if my Slack OAuth token expires or gets revoked?</span>
+            <span>+</span>
+          </button>
+          <div class="faq-a">
+            SlackSync automatically detects <code>invalid_auth</code>, <code>token_revoked</code>, and <code>account_inactive</code> errors from Slack, switches your connection status to <strong>Expired / Revoked</strong>, preserves your existing organized tasks, and displays a one-click <strong>Reconnect Slack</strong> banner.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button">
+            <span>Slack Connection: Can SlackSync send messages or reply in my workspace by mistake?</span>
+            <span>+</span>
+          </button>
+          <div class="faq-a">
+            No. SlackSync requests strictly read-only OAuth scopes and does not implement any Slack message-sending, replying, or reaction API endpoints anywhere in its backend.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button">
+            <span>AI Summaries: What if a Slack message doesn&rsquo;t mention a deadline or assignee?</span>
+            <span>+</span>
+          </button>
+          <div class="faq-a">
+            SlackSync&rsquo;s AI prompt and local extraction engine are strictly grounded: unclear deadlines or owners are always recorded as <code>Not specified</code> and are never fabricated. If you run without an OpenAI API key configured, SlackSync uses its transparent Local Extraction mode and clearly labels outputs as Local Extraction.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button">
+            <span>Notifications: How do automatic and custom reminders notify me?</span>
+            <span>+</span>
+          </button>
+          <div class="faq-a">
+            Detected deadlines automatically create reminders inside your Reminders &amp; Notifications center. You can add custom offsets (1 day before, 3 days before, 1 week before), enable desktop/browser notifications in Settings, and mark reminders as Completed or Dismissed.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button">
+            <span>Account &amp; Privacy: How do I disconnect Slack and permanently delete my data?</span>
+            <span>+</span>
+          </button>
+          <div class="faq-a">
+            Open <strong>Privacy &amp; Settings</strong> inside SlackSync Desktop. Click <strong>Disconnect Slack</strong> to revoke your token and unlink your workspace, or click <strong>Delete All Synced Data</strong> / <strong>Delete Account</strong> to permanently erase your tasks, summaries, documents, reminders, and credentials.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="border-top: none; padding-top: 0;">
+        <span>SlackSync Support &amp; FAQ</span>
+        <span><a href="download.html" style="color: var(--accent-hover);">Return to Download Center &rarr;</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

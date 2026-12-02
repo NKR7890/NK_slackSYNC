@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Download SlackSync Desktop — Official Installers &amp; Release Notes</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand"><span class="brand-mark">S</span><span>SlackSync</span></a>
+      <nav class="nav-links" id="navLinks">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="download.html">Download</a>
+        <a href="getting-started.html">Getting Started</a>
+        <a href="privacy.html">Privacy &amp; Security</a>
+        <a href="support.html">Support &amp; FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Toggle theme"></button>
+        <a href="getting-started.html" class="btn btn-secondary">Setup Guide</a>
+        <button id="mobileMenuBtn" class="icon-btn mobile-menu-btn" type="button" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="releaseManifestRoot">
+    <section class="page-header">
+      <div class="container">
+        <span class="pill pill-accent">Official Download Portal &bull; Latest <span data-latest-version>v1.0.0</span> (<span data-release-date>2026-12-03</span>)</span>
+        <h1>Download SlackSync Desktop</h1>
+        <p>
+          Genuine, verified desktop builds served directly from our public release manifest. We never publish placeholder binaries &mdash; operating systems awaiting build verification are clearly marked as Coming Soon.
+        </p>
+      </div>
+    </section>
+
+    <section class="section-sm">
+      <div class="container">
+        <div class="grid-3">
+          <!-- macOS -->
+          <article class="card" id="os-card-macos">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px;">
+              <span class="pill" data-os-status>Checking...</span>
+              <span class="pill pill-accent" data-os-recommended style="display: none;">Your OS</span>
+            </div>
+            <h3>macOS</h3>
+            <p style="margin-bottom: 14px;">Universal / Apple Silicon desktop bundle packaged as a verified macOS Disk Image (<code>.dmg</code>).</p>
+            <div style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 14px;">
+              <div><strong>File Size:</strong> <span data-os-size>&mdash;</span></div>
+              <div><strong>Requirements:</strong> <span data-os-req>macOS 13.0+</span></div>
+            </div>
+            <div class="mono-box" style="margin-bottom: 16px;">
+              <strong>SHA-256:</strong> <span data-os-sha>&mdash;</span>
+            </div>
+            <a class="btn btn-primary" style="width: 100%;" data-os-download>Checking...</a>
+            <p data-os-note style="margin-top: 10px; font-size: 0.82rem; color: var(--text-dim);"></p>
+          </article>
+
+          <!-- Windows -->
+          <article class="card" id="os-card-windows">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px;">
+              <span class="pill" data-os-status>Checking...</span>
+              <span class="pill pill-accent" data-os-recommended style="display: none;">Your OS</span>
+            </div>
+            <h3>Windows 10 &amp; 11</h3>
+            <p style="margin-bottom: 14px;">64-bit Windows installer (<code>.exe</code>) with Start Menu shortcuts and automatic update checks.</p>
+            <div style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 14px;">
+              <div><strong>File Size:</strong> <span data-os-size>&mdash;</span></div>
+              <div><strong>Requirements:</strong> <span data-os-req>Windows 10/11 (x64)</span></div>
+            </div>
+            <div class="mono-box" style="margin-bottom: 16px;">
+              <strong>SHA-256:</strong> <span data-os-sha>&mdash;</span>
+            </div>
+            <a class="btn btn-secondary" style="width: 100%;" data-os-download>Checking...</a>
+            <p data-os-note style="margin-top: 10px; font-size: 0.82rem; color: var(--text-dim);"></p>
+          </article>
+
+          <!-- Linux -->
+          <article class="card" id="os-card-linux">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px;">
+              <span class="pill" data-os-status>Checking...</span>
+              <span class="pill pill-accent" data-os-recommended style="display: none;">Your OS</span>
+            </div>
+            <h3>Linux</h3>
+            <p style="margin-bottom: 14px;">Portable <code>.AppImage</code> and Debian/Ubuntu <code>.deb</code> package for x86_64 desktops.</p>
+            <div style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 14px;">
+              <div><strong>File Size:</strong> <span data-os-size>&mdash;</span></div>
+              <div><strong>Requirements:</strong> <span data-os-req>Ubuntu 22.04+ / Debian 12+</span></div>
+            </div>
+            <div class="mono-box" style="margin-bottom: 16px;">
+              <strong>SHA-256:</strong> <span data-os-sha>&mdash;</span>
+            </div>
+            <a class="btn btn-secondary" style="width: 100%;" data-os-download>Checking...</a>
+            <p data-os-note style="margin-top: 10px; font-size: 0.82rem; color: var(--text-dim);"></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Installation Instructions per OS -->
+    <section class="section-sm">
+      <div class="container">
+        <div class="section-head">
+          <h2>Installation Instructions by Operating System</h2>
+          <p>Follow the steps for your platform after downloading a verified installer.</p>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <h3>macOS (.dmg)</h3>
+            <ol style="padding-left: 18px; color: var(--text-muted); font-size: 0.92rem; margin: 10px 0 0;">
+              <li>Double-click the downloaded <code>SlackSync-1.0.0-macOS.dmg</code> file.</li>
+              <li>Drag <strong>SlackSync.app</strong> into your <strong>Applications</strong> folder.</li>
+              <li>Open <strong>SlackSync</strong> from Applications (if Gatekeeper prompts on first launch, right-click &rarr; Open).</li>
+              <li>Complete the 7-step First-Time Onboarding Wizard.</li>
+            </ol>
+          </div>
+
+          <div class="card">
+            <h3>Windows 10 / 11 (.exe)</h3>
+            <ol style="padding-left: 18px; color: var(--text-muted); font-size: 0.92rem; margin: 10px 0 0;">
+              <li>Run <code>SlackSync-Setup-1.0.0-win64.exe</code> once released.</li>
+              <li>Approve the standard installation directory prompt.</li>
+              <li>Launch <strong>SlackSync</strong> from the Start Menu or Desktop shortcut.</li>
+              <li>Follow the First-Time Setup Wizard to connect Slack.</li>
+            </ol>
+          </div>
+
+          <div class="card">
+            <h3>Linux (.AppImage / .deb)</h3>
+            <ol style="padding-left: 18px; color: var(--text-muted); font-size: 0.92rem; margin: 10px 0 0;">
+              <li>For AppImage: run <code>chmod +x SlackSync-*.AppImage &amp;&amp; ./SlackSync-*.AppImage</code>.</li>
+              <li>For Debian/Ubuntu: run <code>sudo apt install ./slack-sync_*.deb</code>.</li>
+              <li>Launch <strong>SlackSync</strong> from your application menu.</li>
+              <li>Sign up and authorize read-only Slack OAuth.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Release Notes & Update Mechanism -->
+    <section class="section-sm" id="checksums">
+      <div class="container">
+        <div class="grid-2">
+          <div class="card">
+            <span class="pill pill-emerald" style="margin-bottom: 10px;">Release Notes &bull; <span data-latest-version>v1.0.0</span></span>
+            <h3>What&rsquo;s New in This Release</h3>
+            <ul id="releaseNotesList" style="padding-left: 18px; color: var(--text-muted); font-size: 0.94rem; margin: 12px 0 0;">
+              <li>Loading latest release notes...</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="pill pill-accent" style="margin-bottom: 10px;">Reliable Update Channel</span>
+            <h3>In-App Update Verification</h3>
+            <p style="margin-bottom: 14px;">
+              SlackSync Desktop queries this portal&rsquo;s signed release manifest (<code>downloads/releases.json</code>) when you click <strong>Check for Updates</strong> in Settings, notifying you whenever a newer stable release is published and linking directly back here.
+            </p>
+            <div class="mono-box">
+              Release Feed: <code>downloads/releases.json</code><br />
+              Verify on macOS: <code>shasum -a 256 SlackSync-1.0.0-macOS.dmg</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="border-top: none; padding-top: 0;">
+        <span>SlackSync Download Center &bull; <strong data-latest-version>v1.0.0</strong></span>
+        <span><a href="getting-started.html">Next: 8-Step Installation Guide &rarr;</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

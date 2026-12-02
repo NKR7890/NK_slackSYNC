@@ -1,0 +1,18 @@
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Secrets, local config, and user runtime data
+.env
+.runtime_secret
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Build staging & OS metadata
+build/stage/
+.DS_Store

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy &amp; Security — SlackSync Read-Only Architecture</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand"><span class="brand-mark">S</span><span>SlackSync</span></a>
+      <nav class="nav-links" id="navLinks">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="download.html">Download</a>
+        <a href="getting-started.html">Getting Started</a>
+        <a href="privacy.html">Privacy &amp; Security</a>
+        <a href="support.html">Support &amp; FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Toggle theme"></button>
+        <a href="download.html" class="btn btn-primary">Download</a>
+        <button id="mobileMenuBtn" class="icon-btn mobile-menu-btn" type="button" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-header">
+      <div class="container">
+        <span class="pill pill-emerald">Privacy Is Our Core Architecture</span>
+        <h1>Zero-Write Slack Access &amp; Private Account Isolation</h1>
+        <p>SlackSync is engineered as a strictly personal productivity assistant. It reads authorized Slack data to organize your work and <strong>never</strong> posts, replies, reacts, or shares anything on Slack.</p>
+      </div>
+    </section>
+
+    <section class="section-sm">
+      <div class="container">
+        <div class="grid-2">
+          <article class="card">
+            <h3>What SlackSync Does</h3>
+            <ul style="padding-left: 18px; color: var(--text-muted); margin: 10px 0 0;">
+              <li>Reads authorized Slack channels, threads, and DMs via official OAuth 2.0.</li>
+              <li>Analyzes messages to extract tasks, announcements, and explicit deadlines.</li>
+              <li>Generates private AI summaries solely for your authenticated account.</li>
+              <li>Indexes document references and external links without duplicating files.</li>
+              <li>Creates private reminders inside your local/isolated dashboard.</li>
+            </ul>
+          </article>
+
+          <article class="card" style="border-color: rgba(244, 63, 94, 0.3);">
+            <h3>What SlackSync NEVER Does</h3>
+            <ul style="padding-left: 18px; color: var(--text-muted); margin: 10px 0 0;">
+              <li>Never sends Slack messages, direct messages, or channel posts.</li>
+              <li>Never replies to threads or adds emoji reactions.</li>
+              <li>Never edits or deletes any message or file inside Slack.</li>
+              <li>Never shares your Slack data with other SlackSync users.</li>
+              <li>Never trains shared AI models on your private conversations.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm" id="oauth-scopes">
+      <div class="container">
+        <div class="section-head">
+          <h2>Minimum Read-Only Slack OAuth Scopes</h2>
+          <p>SlackSync enforces an explicit allow-list of read-only user scopes. Write scopes such as <code>chat:write</code> or <code>files:write</code> are never requested and are rejected at the OAuth layer.</p>
+        </div>
+
+        <div class="data-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Scope</th>
+                <th>Access Type</th>
+                <th>Why It Is Needed</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>channels:read</code>, <code>channels:history</code></td>
+                <td><span class="pill pill-emerald">Read-Only</span></td>
+                <td>List public channels you joined and read messages/threads for tasks &amp; deadlines.</td>
+              </tr>
+              <tr>
+                <td><code>groups:read</code>, <code>groups:history</code></td>
+                <td><span class="pill pill-emerald">Read-Only</span></td>
+                <td>Read private channels you are explicitly authorized to access.</td>
+              </tr>
+              <tr>
+                <td><code>im:read</code>, <code>im:history</code>, <code>mpim:read</code>, <code>mpim:history</code></td>
+                <td><span class="pill pill-emerald">Read-Only</span></td>
+                <td>Detect direct task assignments and meeting reminders in your DMs/group DMs.</td>
+              </tr>
+              <tr>
+                <td><code>files:read</code></td>
+                <td><span class="pill pill-emerald">Read-Only</span></td>
+                <td>Collect metadata and links for shared PDFs, slides, sheets, and documents.</td>
+              </tr>
+              <tr>
+                <td><code>users:read</code>, <code>team:read</code></td>
+                <td><span class="pill pill-emerald">Read-Only</span></td>
+                <td>Resolve assignee names and workspace permalink metadata accurately.</td>
+              </tr>
+              <tr>
+                <td><code>chat:write</code>, <code>reactions:write</code>, <code>files:write</code></td>
+                <td><span class="pill pill-rose">Never Requested</span></td>
+                <td>Blocked &mdash; SlackSync never writes or communicates inside Slack.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm" id="data-deletion">
+      <div class="container">
+        <div class="grid-3">
+          <article class="card">
+            <h3>Strict Backend Isolation</h3>
+            <p>Every record (conversations, summaries, tasks, reminders, documents, categories) is bound to your authenticated <code>user_id</code> at the database query layer, never just hidden in the UI.</p>
+          </article>
+          <article class="card">
+            <h3>Encrypted Token Storage</h3>
+            <p>Slack OAuth access tokens are encrypted at rest with authenticated symmetric encryption (AEAD) and stored exclusively server-side &mdash; never returned in API responses or browser storage.</p>
+          </article>
+          <article class="card">
+            <h3>Instant Disconnect &amp; Purge</h3>
+            <p>Disconnect Slack anytime to revoke the OAuth token via Slack&rsquo;s <code>auth.revoke</code> endpoint, or delete your stored data and account permanently in one click.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="border-top: none; padding-top: 0;">
+        <span>SlackSync Privacy &amp; Security Policy</span>
+        <span><a href="support.html" style="color: var(--accent-hover);">Questions? Visit Support &amp; FAQ &rarr;</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

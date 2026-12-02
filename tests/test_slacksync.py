@@ -1,0 +1,204 @@
+"""Comprehensive Security, Isolation, AI Grounding, and End-to-End API Tests for SlackSync."""
+from __future__ import annotations
+
+import http.cookiejar
+import json
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
+sys.path.insert(0, str(BACKEND_DIR))
+
+from server import create_server  # noqa: E402
+from slacksync.ai_engine import analyze_local_grounded  # noqa: E402
+from slacksync.config import READ_ONLY_SLACK_SCOPES, load_config  # noqa: E402
+from slacksync.crypto import (  # noqa: E402
+    decrypt_secret,
+    encrypt_secret,
+    hash_password,
+    sign_session_token,
+    verify_password,
+    verify_session_token,
+)
+from slacksync.db import DatabaseManager  # noqa: E402
+from slacksync.demo_data import load_demo_workspace  # noqa: E402
+from slacksync.slack_client import (  # noqa: E402
+    SlackScopeViolationError,
+    build_authorize_url,
+    validate_read_only_scopes,
+)
+
+
+class CryptoAndScopeTests(unittest.TestCase):
+    def test_password_hashing(self) -> None:
+        h = hash_password("SecurePass123!")
+        self.assertTrue(verify_password("SecurePass123!", h))
+        self.assertFalse(verify_password("WrongPass!", h))
+
+    def test_token_encryption_and_tamper_detection(self) -> None:
+        key = b"0123456789abcdef0123456789abcdef"
+        secret = "xoxp-123456-secret-slack-oauth-token"
+        enc = encrypt_secret(secret, key)
+        self.assertNotIn("xoxp-", enc)
+        self.assertEqual(decrypt_secret(enc, key), secret)
+
+        # Tamper with ciphertext
+        parts = enc.split("$")
+        tampered = "$".join([parts[0], parts[1], parts[2][:-2] + "AA", parts[3]])
+        with self.assertRaises(ValueError):
+            decrypt_secret(tampered, key)
+
+    def test_session_signing(self) -> None:
+        key = b"secret-key-bytes-for-testing-sessions"
+        tok = sign_session_token("sess_abc", key)
+        self.assertEqual(verify_session_token(tok, key), "sess_abc")
+        self.assertIsNone(verify_session_token(tok + "tamper", key))
+
+    def test_read_only_slack_scopes_strictly_enforced(self) -> None:
+        valid = validate_read_only_scopes(READ_ONLY_SLACK_SCOPES)
+        self.assertEqual(set(valid), set(READ_ONLY_SLACK_SCOPES))
+        for bad_scope in ("chat:write", "files:write", "reactions:write", "channels:write", "incoming-webhook"):
+            with self.assertRaises(SlackScopeViolationError):
+                validate_read_only_scopes([bad_scope])
+        url = build_authorize_url("cid_123", "http://127.0.0.1:8765/api/slack/callback", "st_xyz")
+        self.assertNotIn("write", url)
+        self.assertIn("channels%3Aread", url)
+
+
+class IsolationAndGroundingTests(unittest.TestCase):
+    def test_strict_user_isolation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db = DatabaseManager(Path(tmp) / "test.db", b"test-secret-key-32-bytes-minimum!!")
+            u1 = db.create_user("alice@example.com", "Alice", "Password123!")
+            u2 = db.create_user("bob@example.com", "Bob", "Password123!")
+
+            r1 = db.for_user(u1["id"])
+            r2 = db.for_user(u2["id"])
+
+            r1.save_slack_connection("T1", "AliceTeam", "U1", "alice", ["channels:read"], "xoxp-alice-secret")
+            t1 = r1.create_task({"title": "Alice Secret Task", "deadline": "2026-12-20"})
+            load_demo_workspace(r1)
+
+            # Bob must see ZERO of Alice's data or Slack connection
+            self.assertFalse(r2.get_slack_connection_public()["connected"])
+            self.assertEqual(r2.list_tasks(), [])
+            self.assertEqual(r2.list_summaries(), [])
+            self.assertEqual(r2.list_documents(), [])
+            self.assertEqual(r2.list_reminders(), [])
+            self.assertEqual(r2.list_calendar_events(), [])
+
+            # Bob cannot update or delete Alice's task
+            self.assertIsNone(r2.update_task(t1["id"], {"status": "Completed"}))
+            self.assertFalse(r2.delete_task(t1["id"]))
+            # Verify token never exposed in public connection object
+            self.assertNotIn("encrypted_token", r1.get_slack_connection_public())
+            self.assertNotIn("xoxp-alice-secret", json.dumps(r1.get_slack_connection_public()))
+
+    def test_grounded_ai_extraction_never_invents_deadlines(self) -> None:
+        cats = [{"kind": "subject", "name": "Computer Science"}]
+        prompt_msg = (
+            "We need to finalize the UI prototype, complete the backend API integration, "
+            "and submit the project documentation before Friday's review."
+        )
+        res = analyze_local_grounded(prompt_msg, "#cs-capstone", "Prof", [], cats)
+        self.assertEqual(res["title"], "Project Submission – Important Tasks")
+        self.assertIn("Friday", res["deadlines"][0])
+        self.assertTrue(len(res["bullets"]) >= 3)
+
+        unclear_msg = "Let us discuss the research ideas sometime soon."
+        res2 = analyze_local_grounded(unclear_msg, "#general", "Bob", [], cats)
+        self.assertEqual(res2["deadlines"], ["Not specified"])
+        self.assertEqual(res2["decisions"], ["Not specified"])
+
+
+class EndToEndServerTests(unittest.TestCase):
+    def test_full_http_api_lifecycle(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = load_config(data_dir_override=Path(tmp))
+            # Override port to ephemeral 0
+            cfg = type(cfg)(**{**cfg.__dict__, "port": 0})
+            httpd = create_server(cfg)
+            port = httpd.server_address[1]
+            t = threading.Thread(target=httpd.serve_forever, daemon=True)
+            t.start()
+
+            try:
+                jar = http.cookiejar.CookieJar()
+                opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+                base = f"http://127.0.0.1:{port}"
+
+                def call(method: str, path: str, body: dict | None = None, csrf: str = "") -> dict:
+                    data = json.dumps(body).encode("utf-8") if body is not None else None
+                    headers = {"Content-Type": "application/json"}
+                    if csrf:
+                        headers["X-CSRF-Token"] = csrf
+                    req = urllib.request.Request(f"{base}{path}", data=data, method=method, headers=headers)
+                    with opener.open(req, timeout=5) as resp:
+                        return json.loads(resp.read().decode("utf-8"))
+
+                # Health & Updates check
+                self.assertTrue(call("GET", "/api/health")["ok"])
+                upd = call("GET", "/api/updates/check")
+                self.assertEqual(upd["current_version"], "1.0.0")
+
+                # Signup
+                signup = call("POST", "/api/auth/signup", {
+                    "email": "student@slacksync.dev",
+                    "name": "Student",
+                    "password": "StrongPassword123",
+                })
+                csrf = signup["csrf_token"]
+                self.assertTrue(signup["authenticated"])
+
+                # CSRF block check
+                req_no_csrf = urllib.request.Request(
+                    f"{base}/api/tasks",
+                    data=json.dumps({"title": "Blocked"}).encode("utf-8"),
+                    method="POST",
+                    headers={"Content-Type": "application/json"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    opener.open(req_no_csrf, timeout=5)
+                self.assertEqual(ctx.exception.code, 403)
+
+                # Create task, update, list dashboard
+                created = call("POST", "/api/tasks", {
+                    "title": "Complete Linear Algebra Sheet",
+                    "bullets": ["Solve Q1-Q5"],
+                    "category_kind": "subject",
+                    "category_name": "Mathematics",
+                    "deadline": "2026-12-10",
+                    "priority": "High",
+                }, csrf=csrf)
+                task_id = created["task"]["id"]
+                dash = call("GET", "/api/dashboard")
+                self.assertEqual(len(dash["tasks"]), 1)
+                self.assertTrue(len(dash["reminders"]) >= 1)
+                self.assertTrue(len(dash["calendar_events"]) >= 1)
+
+                # Load & clear demo data
+                call("POST", "/api/demo/load", {}, csrf=csrf)
+                dash_demo = call("GET", "/api/dashboard")
+                self.assertTrue(any(x["is_demo"] for x in dash_demo["tasks"]))
+                call("POST", "/api/demo/clear", {}, csrf=csrf)
+                dash_after = call("GET", "/api/dashboard")
+                self.assertFalse(any(x["is_demo"] for x in dash_after["tasks"]))
+                self.assertEqual(len(dash_after["tasks"]), 1)
+
+                # Delete task and delete account
+                call("DELETE", f"/api/tasks/{task_id}", csrf=csrf)
+                call("DELETE", "/api/account", csrf=csrf)
+                me = call("GET", "/api/auth/me")
+                self.assertFalse(me["authenticated"])
+            finally:
+                httpd.shutdown()
+                httpd.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SlackSync Desktop — Personal AI Productivity Workspace</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Auth Screen -->
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-row">
+        <span class="brand-mark">S</span>
+        <span>SlackSync</span>
+        <span class="badge badge-emerald" style="margin-left: auto;">Read-Only</span>
+      </div>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin: 10px 0 0;">
+        Private AI productivity workspace for your Slack tasks, deadlines, calendar, and documents.
+      </p>
+
+      <div class="auth-tabs">
+        <button id="tabLogin" class="auth-tab active" type="button">Log In</button>
+        <button id="tabSignup" class="auth-tab" type="button">Create Account</button>
+      </div>
+
+      <form id="authForm">
+        <div id="signupNameWrap" class="field hidden">
+          <label for="authName">Full Name</label>
+          <input id="authName" class="input" type="text" placeholder="Nakshatra Meshram" />
+        </div>
+        <div class="field">
+          <label for="authEmail">Email Address</label>
+          <input id="authEmail" class="input" type="email" required placeholder="you@university.edu" />
+        </div>
+        <div class="field">
+          <label for="authPassword">Password (min 8 characters)</label>
+          <input id="authPassword" class="input" type="password" required minlength="8" placeholder="••••••••" />
+        </div>
+        <div id="authError" class="badge badge-rose hidden" style="width: 100%; justify-content: flex-start; border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; white-space: normal;"></div>
+        <button id="authSubmitBtn" class="btn btn-primary" style="width: 100%;" type="submit">Log In</button>
+      </form>
+
+      <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--text-dim); display: flex; justify-content: space-between; gap: 10px;">
+        <span>Strict per-user DB isolation</span>
+        <a href="/website/privacy.html" target="_blank" style="color: var(--accent-hover);">Privacy Policy &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7-Step First-Time Onboarding Wizard -->
+  <section id="wizardScreen" class="wizard-screen hidden">
+    <div class="wizard-card">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+        <div class="brand-row">
+          <span class="brand-mark">S</span>
+          <span>First-Time Setup Wizard</span>
+        </div>
+        <span id="wizardStepCounter" class="badge badge-accent">Step 1 of 7</span>
+      </div>
+
+      <div class="wizard-progress" id="wizardProgress"></div>
+      <div id="wizardBody"></div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); gap: 10px;">
+        <button id="wizardBackBtn" class="btn btn-secondary" type="button">Back</button>
+        <div style="display: flex; gap: 10px;">
+          <button id="wizardSkipBtn" class="btn btn-secondary" type="button">Skip Setup</button>
+          <button id="wizardNextBtn" class="btn btn-primary" type="button">Continue</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace Shell -->
+  <div id="appShell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand-row" style="padding: 4px 6px;">
+        <span class="brand-mark">S</span>
+        <span>SlackSync</span>
+        <span class="badge badge-emerald" style="margin-left: auto;">v1.0.0</span>
+      </div>
+
+      <div>
+        <div class="nav-group-label">Workspace</div>
+        <button class="nav-item active" data-section="overview"><span>Overview</span><span id="navBadgeToday" class="badge">Today</span></button>
+        <button class="nav-item" data-section="tasks"><span>My Tasks</span><span id="navBadgeTasks" class="badge badge-accent">0</span></button>
+        <button class="nav-item" data-section="calendar"><span>Calendar</span><span id="navBadgeEvents" class="badge">0</span></button>
+        <button class="nav-item" data-section="ai"><span>AI Summary</span><span id="navBadgeAi" class="badge">0</span></button>
+        <button class="nav-item" data-section="reminders"><span>Reminders</span><span id="navBadgeRem" class="badge">0</span></button>
+      </div>
+
+      <div>
+        <div class="nav-group-label">Organization</div>
+        <button class="nav-item" data-section="subjects"><span>Subjects</span><span id="navBadgeSubj" class="badge">0</span></button>
+        <button class="nav-item" data-section="clubs"><span>My Clubs</span><span id="navBadgeClubs" class="badge">0</span></button>
+        <button class="nav-item" data-section="documents"><span>Documents</span><span id="navBadgeDocs" class="badge">0</span></button>
+      </div>
+
+      <div style="margin-top: auto;">
+        <div class="nav-group-label">Account &amp; Trust</div>
+        <button class="nav-item" data-section="settings"><span>Privacy &amp; Settings</span></button>
+        <a class="nav-item" href="/website/index.html" target="_blank"><span>Official Website &amp; Help</span><span>&nearr;</span></a>
+        <button id="logoutBtn" class="nav-item" type="button" style="color: #fb7185;"><span>Sign Out</span></button>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <div style="display: flex; align-items: center; gap: 10px; flex: 1;">
+          <button id="mobileNavBtn" class="btn btn-secondary btn-sm mobile-nav-btn" type="button">Menu</button>
+          <div class="search-wrap">
+            <input id="globalSearch" class="input" type="search" placeholder="Search tasks, Slack summaries, documents, subjects..." />
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <span id="slackStatusPill" class="badge">Disconnected</span>
+          <button id="syncNowBtn" class="btn btn-primary btn-sm" type="button">Refresh &amp; Sync</button>
+
+          <div class="notif-wrap">
+            <button id="notifBellBtn" class="btn btn-secondary btn-sm" type="button" aria-label="Notifications">
+              Alerts <span id="notifCount" class="badge badge-rose hidden">0</span>
+            </button>
+            <div id="notifPopover" class="notif-popover hidden"></div>
+          </div>
+
+          <button id="themeToggleBtn" class="btn btn-secondary btn-sm" type="button">Theme</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <div id="globalBanners"></div>
+        <div id="sectionRoot"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Reusable Modal -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+        <h3 id="modalTitle" style="margin: 0;">Modal</h3>
+        <button id="modalCloseBtn" class="btn btn-secondary btn-sm" type="button">Close</button>
+      </div>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

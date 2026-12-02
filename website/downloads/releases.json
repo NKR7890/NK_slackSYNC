@@ -1,0 +1,50 @@
+{
+  "product": "SlackSync Desktop",
+  "latestVersion": "1.0.0",
+  "releaseDate": "2026-12-03",
+  "channel": "stable",
+  "updateCheckEndpoint": "/downloads/releases.json",
+  "releaseNotes": [
+    "Initial stable release of SlackSync Desktop (v1.0.0) with private SQLite workspace isolation.",
+    "Official Read-Only Slack OAuth 2.0 integration (never sends messages, replies, or reactions).",
+    "AI-powered conversation summarizer with point-wise tasks, decisions, deadlines, and grounded 'Not specified' fallback.",
+    "Smart Task Manager, Automatic Deadline & Reminder Engine, Centralized Document & Link Library.",
+    "Full Calendar with Daily, Weekly, Monthly, and Agenda views plus Subject & Club categorization.",
+    "7-step First-Time Onboarding Wizard with direct update & support integration."
+  ],
+  "platforms": {
+    "macos": {
+      "label": "macOS (Apple Silicon & Universal)",
+      "installerType": ".dmg",
+      "filename": "SlackSync-1.0.0-macOS.dmg",
+      "url": "downloads/SlackSync-1.0.0-macOS.dmg",
+      "sizeBytes": 130480,
+      "sha256": "698c64b2d232e6b7a325662661b9b8e39d75ff29b27293bfc303cb187fd5b763",
+      "status": "available",
+      "requirements": "macOS 13.0+ (Ventura or newer), Python 3.10+ / native WebKit runtime, 120 MB free disk space",
+      "note": "Verified macOS 13+ native WKWebView desktop bundle (.dmg)."
+    },
+    "windows": {
+      "label": "Windows 10 & 11 (64-bit)",
+      "installerType": ".exe",
+      "filename": "SlackSync-Setup-1.0.0-win64.exe",
+      "url": null,
+      "sizeBytes": 0,
+      "sha256": null,
+      "status": "coming_soon",
+      "requirements": "Windows 10 / 11 (x64), 4 GB RAM, 200 MB free disk space",
+      "note": "Coming soon \u2014 Windows build environment required for verified signing & testing."
+    },
+    "linux": {
+      "label": "Linux (x86_64 AppImage / .deb)",
+      "installerType": ".AppImage / .deb",
+      "filename": "SlackSync-1.0.0-x86_64.AppImage",
+      "url": null,
+      "sizeBytes": 0,
+      "sha256": null,
+      "status": "coming_soon",
+      "requirements": "Ubuntu 22.04+, Debian 12+, Fedora 39+, GLIBC 2.35+, 200 MB free disk space",
+      "note": "Coming soon \u2014 Linux container/VM required to package and verify AppImage/.deb."
+    }
+  }
+}

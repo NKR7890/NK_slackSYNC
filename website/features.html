@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Features — SlackSync AI Productivity &amp; Organization</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand"><span class="brand-mark">S</span><span>SlackSync</span></a>
+      <nav class="nav-links" id="navLinks">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="download.html">Download</a>
+        <a href="getting-started.html">Getting Started</a>
+        <a href="privacy.html">Privacy &amp; Security</a>
+        <a href="support.html">Support &amp; FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Toggle theme"></button>
+        <a href="download.html" class="btn btn-primary">Download</a>
+        <button id="mobileMenuBtn" class="icon-btn mobile-menu-btn" type="button" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-header">
+      <div class="container">
+        <span class="pill pill-accent">Complete Feature Overview</span>
+        <h1>Everything you need to stay ahead of Slack</h1>
+        <p>From grounded AI message translation to subject-wise task boards, automatic deadline reminders, 4-view calendars, and zero-duplication document indexing.</p>
+      </div>
+    </section>
+
+    <!-- AI Understanding Example -->
+    <section class="section-sm">
+      <div class="container">
+        <div class="card">
+          <span class="pill pill-emerald" style="margin-bottom: 12px;">AI-Powered Message Understanding</span>
+          <h2 style="margin: 0 0 8px;">Grounded Plain-English Breakdown (Never Hallucinates)</h2>
+          <p style="margin-bottom: 18px;">SlackSync converts long or rushed Slack messages into structured, point-wise outputs. If a deadline or assignee is unclear, it explicitly displays <strong>Not specified</strong>.</p>
+          <div class="compare-box">
+            <div>
+              <div style="font-size: 0.78rem; color: var(--text-dim); margin-bottom: 6px;">ORIGINAL SLACK MESSAGE</div>
+              <div class="quote-raw">
+                "We need to finalize the UI prototype, complete the backend API integration, and submit the project documentation before Friday's review."
+              </div>
+            </div>
+            <div>
+              <div style="font-size: 0.78rem; color: var(--emerald); margin-bottom: 6px;">SLACKSYNC AI OUTPUT</div>
+              <div class="ai-structured">
+                <strong>Project Submission &ndash; Important Tasks</strong>
+                <ul>
+                  <li>Finalize the UI prototype.</li>
+                  <li>Complete backend API integration.</li>
+                  <li>Prepare project documentation.</li>
+                  <li><strong>Deadline:</strong> Friday.</li>
+                  <li><strong>Review meeting:</strong> Friday.</li>
+                  <li><strong>Assigned person:</strong> Not specified.</li>
+                </ul>
+                <div style="font-size: 0.85rem; color: var(--text-muted);">
+                  <strong>Related resources:</strong> UI Prototype &bull; Backend Documentation &bull; Original Slack Discussion
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7 Feature Modules -->
+    <section class="section-sm">
+      <div class="container">
+        <div class="grid-2">
+          <article class="card">
+            <h3>1. AI-Powered Slack Summaries</h3>
+            <p>Generates daily and weekly Slack digests, important decisions, instructions, announcements, and per-conversation point-wise breakdowns linked straight back to the original Slack thread.</p>
+          </article>
+
+          <article class="card">
+            <h3>2. Automatic Task Detection &amp; Management</h3>
+            <p>Creates structured tasks with title, bullet-point steps, category, assignee, creation date, deadline, priority (High/Medium/Low), status (Pending, In Progress, Completed, Overdue), and full manual CRUD control.</p>
+          </article>
+
+          <article class="card">
+            <h3>3. Automatic Deadline &amp; Reminder System</h3>
+            <p>Detects deadlines mentioned in Slack without ever guessing missing dates. Automatically schedules reminders and supports custom offsets (1 day before, 3 days before, 1 week before) with in-app and browser alerts.</p>
+          </article>
+
+          <article class="card">
+            <h3>4. 4-View Calendar Management</h3>
+            <p>Browse deadlines, task due dates, assignments, club events, meetings, announcements, and custom reminders across Daily, Weekly, Monthly, and Agenda views with rich detail drawers.</p>
+          </article>
+
+          <article class="card">
+            <h3>5. Subject-Wise Organization</h3>
+            <p>Automatically sorts academic tasks, notes, and announcements into Mathematics, Programming, Data Structures, Computer Science, Electronics, or your own custom subjects.</p>
+          </article>
+
+          <article class="card">
+            <h3>6. Club-Wise Organization</h3>
+            <p>Separates extracurricular responsibilities into Robotics Club, Coding Club, Gaming Club, Technical Club, Cultural Club, and custom project groups &mdash; editable anytime.</p>
+          </article>
+
+          <article class="card" style="grid-column: 1 / -1;">
+            <h3>7. Centralized Document &amp; Link Manager</h3>
+            <p>Automatically indexes PDFs, Word documents, Excel sheets, PowerPoint decks, Google Docs, Google Drive links, images, and website URLs along with their source Slack conversation, subject, club, task, and date &mdash; storing references and secure links instead of duplicating files.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="border-top: none; padding-top: 0;">
+        <span>SlackSync Features</span>
+        <span><a href="privacy.html" style="color: var(--accent-hover);">Next: Privacy &amp; Security Architecture &rarr;</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
