@@ -141,10 +141,16 @@ class EndToEndServerTests(unittest.TestCase):
                     with opener.open(req, timeout=5) as resp:
                         return json.loads(resp.read().decode("utf-8"))
 
-                # Health & Updates check
+                # Health & Updates check & Unified Website HTML routes
                 self.assertTrue(call("GET", "/api/health")["ok"])
                 upd = call("GET", "/api/updates/check")
                 self.assertEqual(upd["current_version"], "1.0.0")
+                with opener.open(f"{base}/", timeout=5) as home_resp:
+                    self.assertIn("Launch SlackSync Web App", home_resp.read().decode("utf-8"))
+                with opener.open(f"{base}/app.html", timeout=5) as app_resp:
+                    self.assertIn("SlackSync Web App", app_resp.read().decode("utf-8"))
+                with opener.open(f"{base}/app", timeout=5) as alias_resp:
+                    self.assertIn("SlackSync Web App", alias_resp.read().decode("utf-8"))
 
                 # Signup
                 signup = call("POST", "/api/auth/signup", {

@@ -251,13 +251,16 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/updates/check":
             return self._handle_update_check()
 
-        # Serve official website preview under /website/ if present
+        if path in ("/app", "/dashboard"):
+            return self._serve_static(self.app.config.website_dir, "app.html")
+
+        # Support legacy /website/* paths as aliases to unified web root
         if path.startswith("/website"):
             sub = path[len("/website"):].lstrip("/") or "index.html"
             return self._serve_static(self.app.config.website_dir, sub)
 
-        # Serve Desktop App UI
-        return self._serve_static(self.app.config.desktop_dir, path)
+        # Serve Unified SlackSync Website & Web App from root /
+        return self._serve_static(self.app.config.website_dir, path)
 
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
@@ -466,16 +469,16 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
         params = urllib.parse.parse_qs(query_str)
         if params.get("error"):
             err = html.escape(params["error"][0])
-            return self._send_redirect(f"/?slack_error={urllib.parse.quote(err)}")
+            return self._send_redirect(f"/app.html?slack_error={urllib.parse.quote(err)}")
 
         session = self._get_session()
         if not session:
-            return self._send_redirect("/?slack_error=Please+sign+in+before+connecting+Slack")
+            return self._send_redirect("/app.html?slack_error=Please+sign+in+before+connecting+Slack")
 
         state = (params.get("state") or [""])[0]
         code = (params.get("code") or [""])[0]
         if not state or not code or not self.app.db.consume_oauth_state(state, session["user_id"]):
-            return self._send_redirect("/?slack_error=Invalid+or+expired+OAuth+state")
+            return self._send_redirect("/app.html?slack_error=Invalid+or+expired+OAuth+state")
 
         cfg = self.app.config
         try:
@@ -492,9 +495,9 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
                 access_token=oauth["access_token"],
             )
             run_slack_sync(repo, cfg)
-            return self._send_redirect("/?slack_connected=1")
+            return self._send_redirect("/app.html?slack_connected=1")
         except Exception as exc:
-            return self._send_redirect(f"/?slack_error={urllib.parse.quote(str(exc))}")
+            return self._send_redirect(f"/app.html?slack_error={urllib.parse.quote(str(exc))}")
 
     def _handle_update_check(self) -> None:
         rel_file = self.app.config.releases_file
@@ -505,7 +508,7 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
                     "current_version": __version__,
                     "latest_version": __version__,
                     "update_available": False,
-                    "website_url": "/website/download.html",
+                    "website_url": "/download.html",
                 },
             )
         data = json.loads(rel_file.read_text(encoding="utf-8"))
@@ -519,7 +522,7 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
                 "release_date": data.get("releaseDate", ""),
                 "release_notes": data.get("releaseNotes", []),
                 "platforms": data.get("platforms", {}),
-                "website_url": "/website/download.html",
+                "website_url": "/download.html",
             },
         )
 

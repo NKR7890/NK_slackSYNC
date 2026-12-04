@@ -130,7 +130,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDe
             guard let self = self else { return }
             if let http = response as? HTTPURLResponse, http.statusCode == 200, data != nil {
                 DispatchQueue.main.async {
-                    if let appUrl = URL(string: "http://127.0.0.1:\(self.port)/") {
+                    if let appUrl = URL(string: "http://127.0.0.1:\(self.port)/app.html") {
                         self.webView.load(URLRequest(url: appUrl))
                     }
                 }

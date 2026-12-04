@@ -22,22 +22,21 @@ SlackSync is a strictly read-only, AI-powered personal productivity workspace th
   - `package_macos.sh` — Reproducible build, `codesign`, `hdiutil` `.dmg` creation & verification script
 - **`tests/test_slacksync.py`** — Security, isolation, read-only scope, AI grounding, and live HTTP API tests
 
-## Running Locally
+## Running the Unified Website & Web App
 
-### 1. Preview Official Website
-```bash
-cd website
-python3 -m http.server 8080
-# Open http://127.0.0.1:8080
-```
-
-### 2. Run Backend & Desktop Web Workspace
+### 1. Full-Stack Website + Backend (Live Slack OAuth, SQLite Isolation & AI)
 ```bash
 cd backend
 cp .env.example .env   # Add SLACK_CLIENT_ID, SLACK_CLIENT_SECRET, OPENAI_API_KEY (optional)
 python3 server.py
-# Desktop UI: http://127.0.0.1:8765/
-# Official Website via same server: http://127.0.0.1:8765/website/index.html
+# Official Website Home: http://127.0.0.1:8765/
+# Live Web App Dashboard: http://127.0.0.1:8765/app.html
+```
+
+### 2. Static Website Preview (GitHub Pages / `http.server`)
+```bash
+python3 -m http.server 8080
+# Open http://127.0.0.1:8080/ -> automatically loads website/index.html & interactive web app preview
 ```
 
 ### 3. Install & Launch Desktop App on macOS

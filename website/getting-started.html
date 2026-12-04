@@ -14,15 +14,16 @@
       <a href="index.html" class="brand"><span class="brand-mark">S</span><span>SlackSync</span></a>
       <nav class="nav-links" id="navLinks">
         <a href="index.html">Home</a>
+        <a href="app.html">Web App</a>
         <a href="features.html">Features</a>
-        <a href="download.html">Download</a>
         <a href="getting-started.html">Getting Started</a>
         <a href="privacy.html">Privacy &amp; Security</a>
         <a href="support.html">Support &amp; FAQ</a>
+        <a href="download.html">Desktop</a>
       </nav>
       <div class="nav-actions">
         <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Toggle theme"></button>
-        <a href="download.html" class="btn btn-primary">Download</a>
+        <a href="app.html" class="btn btn-primary">Open Web App</a>
         <button id="mobileMenuBtn" class="icon-btn mobile-menu-btn" type="button" aria-label="Open menu">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
@@ -53,17 +54,17 @@
           <article class="step-card">
             <div class="step-num">2</div>
             <div>
-              <h3 style="margin: 0 0 6px;">Step 2 &ndash; Download the Application</h3>
-              <p style="margin: 0 0 10px; color: var(--text-muted);">Visit the <a href="download.html" style="color: var(--accent-hover); text-decoration: underline;">Download Page</a>. SlackSync automatically detects your operating system and offers only verified, tested installers with SHA-256 checksums.</p>
-              <a href="download.html" class="btn btn-secondary" style="padding: 7px 14px; font-size: 0.85rem;">Open Download Center</a>
+              <h3 style="margin: 0 0 6px;">Step 2 &ndash; Open the SlackSync Web App</h3>
+              <p style="margin: 0 0 10px; color: var(--text-muted);">Click <a href="app.html" style="color: var(--accent-hover); text-decoration: underline;">Open Web App</a> directly in your browser &mdash; no installation required. Prefer a native desktop window? Visit the <a href="download.html" style="color: var(--accent-hover); text-decoration: underline;">Desktop Release Center</a>.</p>
+              <a href="app.html" class="btn btn-primary" style="padding: 7px 14px; font-size: 0.85rem;">Launch Web App</a>
             </div>
           </article>
 
           <article class="step-card">
             <div class="step-num">3</div>
             <div>
-              <h3 style="margin: 0 0 6px;">Step 3 &ndash; Install &amp; Open SlackSync</h3>
-              <p style="margin: 0; color: var(--text-muted);">Mount the <code>.dmg</code> on macOS and drag <strong>SlackSync.app</strong> into Applications (or run the Windows/Linux installer when available). Launch SlackSync to open the 7-step First-Time Onboarding Wizard.</p>
+              <h3 style="margin: 0 0 6px;">Step 3 &ndash; Start the Local Backend (Optional for Self-Hosting)</h3>
+              <p style="margin: 0; color: var(--text-muted);">Run <code>python3 backend/server.py</code> for live read-only Slack OAuth, encrypted SQLite storage, and OpenAI summarization &mdash; or use Static Web Preview mode directly in your browser.</p>
             </div>
           </article>
 
