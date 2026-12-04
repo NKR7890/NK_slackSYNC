@@ -16,6 +16,7 @@
     search: "",
     wizardStep: 1,
     authMode: "login",
+    pendingOtpChallenge: null,
     selectedCategoryDetail: null,
   };
 
@@ -212,15 +213,83 @@
     const today = new Date().toISOString().slice(0, 10);
 
     if (url === "/api/auth/me") {
-      return store.loggedIn ? { authenticated: true, csrf_token: "static", user: store.user } : { authenticated: false };
+      if (!store.loggedIn) return { authenticated: false };
+      if (store.sessionExpiresAt && Date.now() > store.sessionExpiresAt) {
+        store.loggedIn = false;
+        saveStaticStore(store);
+        return { authenticated: false };
+      }
+      return {
+        authenticated: true,
+        csrf_token: "static",
+        user: store.user,
+        session: {
+          remember_me: Boolean(store.rememberMe),
+          session_days: store.rememberMe ? 60 : 1,
+          expires_at: store.sessionExpiresAt ? new Date(store.sessionExpiresAt).toISOString() : "",
+        },
+      };
     }
-    if (url === "/api/auth/login" || url === "/api/auth/signup") {
+    if (url === "/api/auth/login") {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      store._pendingOtp = {
+        challenge_id: "otp_static_" + Date.now(),
+        code,
+        remember_me: Boolean(body.remember_me),
+      };
+      if (body.email) store.user.email = body.email;
+      saveStaticStore(store);
+      return {
+        requires_otp: true,
+        challenge_id: store._pendingOtp.challenge_id,
+        delivery_mode: "slack_simulator",
+        delivery_target: "Slack OTP Simulator (Static Preview)",
+        expires_in_seconds: 300,
+        remember_me: Boolean(body.remember_me),
+        simulated_slack_message: `🔐 *SlackSync Login Verification (OTP)*\nAccount: ${store.user.email}\nYour 6-digit Slack OTP code is: *${code}*`,
+        simulated_otp_code: code,
+      };
+    }
+    if (url === "/api/auth/verify-otp") {
+      if (!store._pendingOtp || store._pendingOtp.challenge_id !== body.challenge_id || store._pendingOtp.code !== String(body.otp_code || "").trim()) {
+        throw new Error("Invalid Slack OTP code.");
+      }
+      const remember = Boolean(store._pendingOtp.remember_me);
+      const days = remember ? 60 : 1;
       store.loggedIn = true;
+      store.rememberMe = remember;
+      store.sessionExpiresAt = Date.now() + days * 86400 * 1000;
+      delete store._pendingOtp;
+      saveStaticStore(store);
+      return { authenticated: true, csrf_token: "static", user: store.user, session_days: days };
+    }
+    if (url === "/api/auth/resend-otp") {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const remember = Boolean(store._pendingOtp?.remember_me);
+      store._pendingOtp = { challenge_id: "otp_static_" + Date.now(), code, remember_me: remember };
+      saveStaticStore(store);
+      return {
+        requires_otp: true,
+        challenge_id: store._pendingOtp.challenge_id,
+        delivery_mode: "slack_simulator",
+        delivery_target: "Slack OTP Simulator (Static Preview)",
+        expires_in_seconds: 300,
+        remember_me: remember,
+        simulated_slack_message: `🔐 *SlackSync Login Verification (OTP)*\nAccount: ${store.user.email}\nYour 6-digit Slack OTP code is: *${code}*`,
+        simulated_otp_code: code,
+      };
+    }
+    if (url === "/api/auth/signup") {
+      const remember = Boolean(body.remember_me);
+      const days = remember ? 60 : 1;
+      store.loggedIn = true;
+      store.rememberMe = remember;
+      store.sessionExpiresAt = Date.now() + days * 86400 * 1000;
       if (body.email) store.user.email = body.email;
       if (body.name) store.user.name = body.name;
-      if (url === "/api/auth/signup") store.user.onboarding_completed = false;
+      store.user.onboarding_completed = false;
       saveStaticStore(store);
-      return { authenticated: true, csrf_token: "static", user: store.user };
+      return { authenticated: true, csrf_token: "static", user: store.user, session_days: days };
     }
     if (url === "/api/auth/logout") {
       store.loggedIn = false;
@@ -233,9 +302,15 @@
       return {
         version: "1.0.0",
         user: store.user,
+        session: {
+          remember_me: Boolean(store.rememberMe),
+          session_days: store.rememberMe ? 60 : 1,
+          expires_at: store.sessionExpiresAt ? new Date(store.sessionExpiresAt).toISOString() : "",
+        },
         slack: { connected: false, status: "disconnected", team_name: "", scopes: [], last_error: "", last_synced_at: "" },
         capabilities: {
           slack_oauth_configured: false,
+          slack_otp_server_configured: false,
           openai_configured: false,
           openai_model: "Static Preview (Browser Local)",
           read_only_scopes: ["channels:read", "channels:history", "groups:read", "groups:history", "im:read", "im:history", "mpim:read", "mpim:history", "files:read", "users:read", "team:read"],
@@ -473,19 +548,55 @@
     return `<span class="badge">Pending</span>`;
   }
 
-  // ---- Auth ----
+  // ---- Auth (with 2-Month Stay-Signed-In & Slack OTP Every Login) ----
+  function showOtpStep(otpData) {
+    state.pendingOtpChallenge = otpData;
+    document.getElementById("authTabsWrap").classList.add("hidden");
+    document.getElementById("authForm").classList.add("hidden");
+    document.getElementById("otpForm").classList.remove("hidden");
+    document.getElementById("otpError").classList.add("hidden");
+    document.getElementById("otpCodeInput").value = "";
+    document.getElementById("otpCodeInput").focus();
+
+    const sessBadge = document.getElementById("otpSessionBadge");
+    sessBadge.textContent = otpData.remember_me ? "60-Day (2-Month) Session" : "24h Session";
+    sessBadge.className = otpData.remember_me ? "badge badge-cyan" : "badge";
+
+    document.getElementById("otpDeliveryInfo").textContent =
+      `A 6-digit verification code was sent via ${otpData.delivery_target}. Valid for 5 minutes.`;
+
+    const simBox = document.getElementById("otpSimBox");
+    if (otpData.simulated_slack_message) {
+      document.getElementById("otpSimText").textContent = otpData.simulated_slack_message;
+      simBox.classList.remove("hidden");
+    } else {
+      simBox.classList.add("hidden");
+    }
+  }
+
+  function showCredentialsStep() {
+    state.pendingOtpChallenge = null;
+    document.getElementById("otpForm").classList.add("hidden");
+    document.getElementById("authTabsWrap").classList.remove("hidden");
+    document.getElementById("authForm").classList.remove("hidden");
+    document.getElementById("authError").classList.add("hidden");
+  }
+
   function initAuthUI() {
     const tabLogin = document.getElementById("tabLogin");
     const tabSignup = document.getElementById("tabSignup");
     const nameWrap = document.getElementById("signupNameWrap");
+    const webhookWrap = document.getElementById("signupWebhookWrap");
     const submitBtn = document.getElementById("authSubmitBtn");
 
     function setMode(mode) {
       state.authMode = mode;
+      showCredentialsStep();
       tabLogin.classList.toggle("active", mode === "login");
       tabSignup.classList.toggle("active", mode === "signup");
       nameWrap.classList.toggle("hidden", mode === "login");
-      submitBtn.textContent = mode === "login" ? "Log In" : "Create Private Account";
+      webhookWrap.classList.toggle("hidden", mode === "login");
+      submitBtn.textContent = mode === "login" ? "Send Slack OTP & Continue" : "Create Private Account";
       document.getElementById("authError").classList.add("hidden");
     }
 
@@ -497,15 +608,28 @@
       const errEl = document.getElementById("authError");
       errEl.classList.add("hidden");
       try {
+        const remember_me = Boolean(document.getElementById("authRememberMe").checked);
         const payload = {
           email: document.getElementById("authEmail").value,
           password: document.getElementById("authPassword").value,
+          remember_me,
         };
         if (state.authMode === "signup") {
           payload.name = document.getElementById("authName").value;
+          const wh = document.getElementById("authOtpWebhook").value.trim();
+          if (wh) payload.otp_webhook_url = wh;
+          const res = await api("/api/auth/signup", { method: "POST", body: JSON.stringify(payload) });
+          state.authenticated = true;
+          state.csrfToken = res.csrf_token;
+          await loadDashboard();
+          return;
         }
-        const endpoint = state.authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
-        const res = await api(endpoint, { method: "POST", body: JSON.stringify(payload) });
+
+        const res = await api("/api/auth/login", { method: "POST", body: JSON.stringify(payload) });
+        if (res.requires_otp) {
+          showOtpStep(res);
+          return;
+        }
         state.authenticated = true;
         state.csrfToken = res.csrf_token;
         await loadDashboard();
@@ -514,6 +638,50 @@
         errEl.classList.remove("hidden");
       }
     });
+
+    document.getElementById("otpForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("otpError");
+      errEl.classList.add("hidden");
+      if (!state.pendingOtpChallenge) return;
+      try {
+        const res = await api("/api/auth/verify-otp", {
+          method: "POST",
+          body: JSON.stringify({
+            challenge_id: state.pendingOtpChallenge.challenge_id,
+            otp_code: document.getElementById("otpCodeInput").value.trim(),
+          }),
+        });
+        state.authenticated = true;
+        state.csrfToken = res.csrf_token;
+        state.pendingOtpChallenge = null;
+        showCredentialsStep();
+        toast(res.session_days >= 60 ? "Verified! Staying signed in for 2 months (60 days)." : "Slack OTP verified!");
+        await loadDashboard();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("otpResendBtn").addEventListener("click", async () => {
+      const errEl = document.getElementById("otpError");
+      errEl.classList.add("hidden");
+      if (!state.pendingOtpChallenge) return;
+      try {
+        const res = await api("/api/auth/resend-otp", {
+          method: "POST",
+          body: JSON.stringify({ challenge_id: state.pendingOtpChallenge.challenge_id }),
+        });
+        showOtpStep(res);
+        toast("New Slack OTP sent.");
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("otpBackBtn").addEventListener("click", showCredentialsStep);
   }
 
   // ---- Bootstrap & Refresh ----
@@ -555,6 +723,8 @@
     document.getElementById("enterStaticDemoBtn")?.addEventListener("click", async () => {
       const store = loadStaticStore();
       store.loggedIn = true;
+      store.rememberMe = true;
+      store.sessionExpiresAt = Date.now() + 60 * 86400 * 1000;
       store.user.onboarding_completed = true;
       if (!store.tasks.length) loadStaticDemoItems(store);
       saveStaticStore(store);
@@ -1844,11 +2014,20 @@
   // ---- Section: Privacy & Settings ----
   function renderSettings(root) {
     const d = state.dashboard;
+    const sess = d.session || {};
+    const sessLabel = sess.remember_me
+      ? `2-Month Stay-Signed-In Active (${sess.session_days || 60} days)`
+      : `Standard Session (${sess.session_days || 1} day)`;
+    const sessExp = sess.expires_at ? sess.expires_at.slice(0, 10) : "Active";
+
     root.innerHTML = `
       <div class="panel-head">
         <div>
           <h1 style="margin:0;font-size:1.5rem;">Privacy, Slack Connection &amp; Settings</h1>
-          <div style="color:var(--text-muted);font-size:0.9rem;">Signed in privately as <strong>${esc(d.user.email)}</strong></div>
+          <div style="color:var(--text-muted);font-size:0.9rem;">
+            Signed in privately as <strong>${esc(d.user.email)}</strong> &bull;
+            <span class="badge ${sess.remember_me ? "badge-cyan" : ""}">${esc(sessLabel)} (Expires ${esc(sessExp)})</span>
+          </div>
         </div>
       </div>
 
@@ -1873,6 +2052,23 @@
         </section>
 
         <section class="panel">
+          <h3>Slack Login OTP Delivery (Required Every Login)</h3>
+          <p style="color:var(--text-muted);font-size:0.86rem;">
+            Status: <strong>${d.user.otp_webhook_configured || d.capabilities.slack_otp_server_configured ? "Live Slack OTP Configured" : "Simulator Fallback (No Webhook Set)"}</strong>.
+            Save an encrypted Slack Incoming Webhook URL below to receive 6-digit login OTPs directly in Slack.
+          </p>
+          <form id="otpWebhookForm" style="display:flex;flex-direction:column;gap:8px;">
+            <input id="setOtpWebhookInput" class="input" type="url" placeholder="https://hooks.slack.com/services/..." />
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" type="submit">Save &amp; Send Test OTP</button>
+              ${d.user.otp_webhook_configured ? `<button id="clearOtpWebhookBtn" class="btn btn-danger btn-sm" type="button">Remove Webhook</button>` : ""}
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <div class="grid-2">
+        <section class="panel">
           <h3>Updates &amp; Official Portal</h3>
           <p style="color:var(--text-muted);font-size:0.88rem;">
             Installed Version: <strong>v${esc(d.version)}</strong> &bull; AI Engine: <strong>${esc(d.capabilities.openai_model)}</strong>
@@ -1884,21 +2080,45 @@
           </div>
           <div id="updateStatusBox" style="margin-top:10px;font-size:0.85rem;color:var(--text-muted);"></div>
         </section>
-      </div>
 
-      <section class="panel">
-        <h3>Demo Sandbox &amp; Data Privacy Controls</h3>
-        <p style="color:var(--text-muted);font-size:0.88rem;">
-          All your tasks, summaries, documents, and encrypted Slack tokens live strictly inside your private account partition.
-        </p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button id="setLoadDemo" class="btn btn-secondary btn-sm" type="button">Load Sample Demo Data</button>
-          <button id="setClearDemo" class="btn btn-secondary btn-sm" type="button">Clear Demo Data</button>
-          <button id="setPurgeData" class="btn btn-danger btn-sm" type="button">Delete All Synced Data</button>
-          <button id="setDeleteAccount" class="btn btn-danger btn-sm" type="button">Permanently Delete Account</button>
-        </div>
-      </section>
+        <section class="panel">
+          <h3>Demo Sandbox &amp; Data Privacy Controls</h3>
+          <p style="color:var(--text-muted);font-size:0.88rem;">
+            All tasks, summaries, documents, and encrypted Slack tokens live strictly inside your private account partition.
+          </p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button id="setLoadDemo" class="btn btn-secondary btn-sm" type="button">Load Sample Demo Data</button>
+            <button id="setClearDemo" class="btn btn-secondary btn-sm" type="button">Clear Demo Data</button>
+            <button id="setPurgeData" class="btn btn-danger btn-sm" type="button">Delete All Synced Data</button>
+            <button id="setDeleteAccount" class="btn btn-danger btn-sm" type="button">Permanently Delete Account</button>
+          </div>
+        </section>
+      </div>
     `;
+
+    document.getElementById("otpWebhookForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const url = document.getElementById("setOtpWebhookInput").value.trim();
+      if (!url) return;
+      try {
+        const res = await api("/api/preferences/slack-otp-webhook", {
+          method: "POST",
+          body: JSON.stringify({ otp_webhook_url: url, send_test: true }),
+        });
+        await loadDashboard();
+        toast(res.test_sent ? "Slack OTP webhook saved and test OTP sent to Slack!" : "Slack OTP webhook saved.");
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+    document.getElementById("clearOtpWebhookBtn")?.addEventListener("click", async () => {
+      await api("/api/preferences/slack-otp-webhook", {
+        method: "POST",
+        body: JSON.stringify({ otp_webhook_url: "" }),
+      });
+      await loadDashboard();
+      toast("Slack OTP webhook removed.");
+    });
 
     document.getElementById("setConnBtn")?.addEventListener("click", startSlackOAuth);
     document.getElementById("setSyncBtn")?.addEventListener("click", syncSlackNow);

@@ -14,7 +14,23 @@
     }
   }
 
+  function initRedlineFX() {
+    if (!document.querySelector(".ambient-halo")) {
+      const halo = document.createElement("div");
+      halo.className = "ambient-halo";
+      halo.setAttribute("aria-hidden", "true");
+      document.body.prepend(halo);
+    }
+    if (!document.querySelector(".crt-scanlines")) {
+      const scan = document.createElement("div");
+      scan.className = "crt-scanlines";
+      scan.setAttribute("aria-hidden", "true");
+      document.body.prepend(scan);
+    }
+  }
+
   function initTheme() {
+    initRedlineFX();
     const saved = localStorage.getItem(THEME_KEY) || "dark";
     applyTheme(saved);
     const btn = document.getElementById("themeToggleBtn");

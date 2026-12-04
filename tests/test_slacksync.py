@@ -196,6 +196,58 @@ class EndToEndServerTests(unittest.TestCase):
                 self.assertFalse(any(x["is_demo"] for x in dash_after["tasks"]))
                 self.assertEqual(len(dash_after["tasks"]), 1)
 
+                # Logout, then verify every login requires Slack OTP & supports 2-month (60-day) persistence
+                call("POST", "/api/auth/logout", {}, csrf=csrf)
+                self.assertFalse(call("GET", "/api/auth/me")["authenticated"])
+
+                login_step = call("POST", "/api/auth/login", {
+                    "email": "student@slacksync.dev",
+                    "password": "StrongPassword123",
+                    "remember_me": True,
+                })
+                self.assertTrue(login_step["requires_otp"])
+                self.assertIn("challenge_id", login_step)
+                self.assertTrue(login_step["remember_me"])
+                # Must NOT be authenticated before Slack OTP verification
+                self.assertFalse(call("GET", "/api/auth/me")["authenticated"])
+
+                # Wrong OTP must fail
+                bad_otp_req = urllib.request.Request(
+                    f"{base}/api/auth/verify-otp",
+                    data=json.dumps({
+                        "challenge_id": login_step["challenge_id"],
+                        "otp_code": "999999" if login_step["simulated_otp_code"] != "999999" else "000000",
+                    }).encode("utf-8"),
+                    method="POST",
+                    headers={"Content-Type": "application/json"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as otp_ctx:
+                    opener.open(bad_otp_req, timeout=5)
+                self.assertEqual(otp_ctx.exception.code, 401)
+
+                # Correct OTP issues 60-day (2-month) session
+                verified = call("POST", "/api/auth/verify-otp", {
+                    "challenge_id": login_step["challenge_id"],
+                    "otp_code": login_step["simulated_otp_code"],
+                })
+                self.assertTrue(verified["authenticated"])
+                self.assertEqual(verified["session_days"], 60)
+                csrf = verified["csrf_token"]
+                me_60 = call("GET", "/api/auth/me")
+                self.assertTrue(me_60["session"]["remember_me"])
+                self.assertEqual(me_60["session"]["session_days"], 60)
+
+                # Reject invalid non-Slack webhook URL
+                bad_wh = urllib.request.Request(
+                    f"{base}/api/preferences/slack-otp-webhook",
+                    data=json.dumps({"otp_webhook_url": "https://evil.example.com/hook"}).encode("utf-8"),
+                    method="POST",
+                    headers={"Content-Type": "application/json", "X-CSRF-Token": csrf},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as wh_ctx:
+                    opener.open(bad_wh, timeout=5)
+                self.assertEqual(wh_ctx.exception.code, 400)
+
                 # Delete task and delete account
                 call("DELETE", f"/api/tasks/{task_id}", csrf=csrf)
                 call("DELETE", "/api/account", csrf=csrf)

@@ -25,6 +25,7 @@ from slacksync.slack_client import (
     exchange_oauth_code,
     revoke_token,
 )
+from slacksync.slack_otp import generate_otp_code, send_slack_otp
 from slacksync.sync_service import run_slack_sync
 
 SESSION_COOKIE = "slacksync_session"
@@ -110,11 +111,12 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
         repo = self.app.db.for_user(session["user_id"])
         return session, repo
 
-    def _session_cookie_header(self, session_id: str, clear: bool = False) -> str:
+    def _session_cookie_header(self, session_id: str, clear: bool = False, days: int = 1) -> str:
         if clear:
             return f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
         signed = sign_session_token(session_id, self.app.config.secret_key)
-        return f"{SESSION_COOKIE}={signed}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1209600"
+        max_age = max(1, int(days)) * 86400
+        return f"{SESSION_COOKIE}={signed}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}"
 
     def _serve_static(self, root_dir: Path, rel_path: str) -> None:
         clean = rel_path.lstrip("/") or "index.html"
@@ -150,6 +152,11 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
                     "authenticated": True,
                     "csrf_token": session["csrf_token"],
                     "user": repo.get_profile(),
+                    "session": {
+                        "remember_me": bool(session.get("remember_me")),
+                        "session_days": session.get("session_days", 1),
+                        "expires_at": session["expires_at"],
+                    },
                 },
             )
 
@@ -157,7 +164,7 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
             auth = self._require_auth()
             if not auth:
                 return
-            _, repo = auth
+            session, repo = auth
             tasks = repo.list_tasks()
             summaries = repo.list_summaries()
             reminders = repo.list_reminders()
@@ -171,9 +178,17 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
                 {
                     "version": __version__,
                     "user": repo.get_profile(),
+                    "session": {
+                        "remember_me": bool(session.get("remember_me")),
+                        "session_days": session.get("session_days", 1),
+                        "expires_at": session["expires_at"],
+                    },
                     "slack": repo.get_slack_connection_public(),
                     "capabilities": {
                         "slack_oauth_configured": self.app.config.slack_oauth_configured,
+                        "slack_otp_server_configured": bool(
+                            self.app.config.slack_otp_webhook_url or self.app.config.slack_otp_bot_token
+                        ),
                         "openai_configured": self.app.config.openai_configured,
                         "openai_model": self.app.config.openai_model if self.app.config.openai_configured else "Local Extraction",
                         "read_only_scopes": list(READ_ONLY_SLACK_SCOPES),
@@ -278,25 +293,133 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
                 user = self.app.db.create_user(
                     body.get("email", ""), body.get("name", ""), body.get("password", "")
                 )
+                repo = self.app.db.for_user(user["id"])
+                if body.get("otp_webhook_url"):
+                    user = repo.set_otp_webhook(body["otp_webhook_url"]) or user
             except ValueError as exc:
                 return self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-            session_id, csrf = self.app.db.create_session(user["id"])
+            remember_me = bool(body.get("remember_me", False))
+            session_id, csrf, session_days = self.app.db.create_session(user["id"], remember_me=remember_me)
             return self._send_json(
                 HTTPStatus.CREATED,
-                {"authenticated": True, "csrf_token": csrf, "user": user},
-                headers={"Set-Cookie": self._session_cookie_header(session_id)},
+                {
+                    "authenticated": True,
+                    "csrf_token": csrf,
+                    "user": user,
+                    "session_days": session_days,
+                },
+                headers={"Set-Cookie": self._session_cookie_header(session_id, days=session_days)},
             )
 
         if path == "/api/auth/login":
             user = self.app.db.authenticate_user(body.get("email", ""), body.get("password", ""))
             if not user:
                 return self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid email or password."})
-            session_id, csrf = self.app.db.create_session(user["id"])
+
+            remember_me = bool(body.get("remember_me", False))
+            repo = self.app.db.for_user(user["id"])
+            user_webhook = repo.get_decrypted_otp_webhook()
+            slack_pub = repo.get_slack_connection_public()
+            otp_code = generate_otp_code()
+
+            try:
+                delivery = send_slack_otp(
+                    code=otp_code,
+                    user_email=user["email"],
+                    user_name=user["name"],
+                    slack_user_id=slack_pub.get("slack_user_id", ""),
+                    user_webhook_url=user_webhook,
+                    config=self.app.config,
+                )
+            except Exception as exc:
+                return self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
+
+            challenge = self.app.db.create_otp_challenge(
+                user_id=user["id"],
+                otp_code=otp_code,
+                remember_me=remember_me,
+                delivery_mode=delivery["delivery_mode"],
+                delivery_target=delivery["delivery_target"],
+            )
+            resp_payload: dict[str, Any] = {
+                "requires_otp": True,
+                "challenge_id": challenge["challenge_id"],
+                "delivery_mode": delivery["delivery_mode"],
+                "delivery_target": delivery["delivery_target"],
+                "expires_in_seconds": challenge["expires_in_seconds"],
+                "remember_me": remember_me,
+            }
+            if delivery.get("simulated_slack_message"):
+                resp_payload["simulated_slack_message"] = delivery["simulated_slack_message"]
+                resp_payload["simulated_otp_code"] = otp_code
+            return self._send_json(HTTPStatus.OK, resp_payload)
+
+        if path == "/api/auth/verify-otp":
+            challenge_id = str(body.get("challenge_id", "")).strip()
+            otp_code = str(body.get("otp_code", "")).strip()
+            if not challenge_id or not otp_code:
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Challenge ID and 6-digit Slack OTP code are required."})
+            try:
+                verified = self.app.db.verify_otp_challenge(challenge_id, otp_code)
+            except ValueError as exc:
+                return self._send_json(HTTPStatus.UNAUTHORIZED, {"error": str(exc)})
+
+            repo = self.app.db.for_user(verified["user_id"])
+            session_id, csrf, session_days = self.app.db.create_session(
+                verified["user_id"], remember_me=verified["remember_me"]
+            )
             return self._send_json(
                 HTTPStatus.OK,
-                {"authenticated": True, "csrf_token": csrf, "user": user},
-                headers={"Set-Cookie": self._session_cookie_header(session_id)},
+                {
+                    "authenticated": True,
+                    "csrf_token": csrf,
+                    "user": repo.get_profile(),
+                    "session_days": session_days,
+                },
+                headers={"Set-Cookie": self._session_cookie_header(session_id, days=session_days)},
             )
+
+        if path == "/api/auth/resend-otp":
+            challenge_id = str(body.get("challenge_id", "")).strip()
+            meta = self.app.db.get_otp_challenge_meta(challenge_id)
+            if not meta:
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "No active OTP challenge found. Please log in again."})
+
+            repo = self.app.db.for_user(meta["user_id"])
+            user_webhook = repo.get_decrypted_otp_webhook()
+            slack_pub = repo.get_slack_connection_public()
+            otp_code = generate_otp_code()
+            try:
+                delivery = send_slack_otp(
+                    code=otp_code,
+                    user_email=meta["email"],
+                    user_name=meta["name"],
+                    slack_user_id=slack_pub.get("slack_user_id", ""),
+                    user_webhook_url=user_webhook,
+                    config=self.app.config,
+                )
+            except Exception as exc:
+                return self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
+
+            challenge = self.app.db.create_otp_challenge(
+                user_id=meta["user_id"],
+                otp_code=otp_code,
+                remember_me=bool(meta["remember_me"]),
+                delivery_mode=delivery["delivery_mode"],
+                delivery_target=delivery["delivery_target"],
+            )
+            resp_payload = {
+                "requires_otp": True,
+                "challenge_id": challenge["challenge_id"],
+                "delivery_mode": delivery["delivery_mode"],
+                "delivery_target": delivery["delivery_target"],
+                "expires_in_seconds": challenge["expires_in_seconds"],
+                "remember_me": bool(meta["remember_me"]),
+            }
+            if delivery.get("simulated_slack_message"):
+                resp_payload["simulated_slack_message"] = delivery["simulated_slack_message"]
+                resp_payload["simulated_otp_code"] = otp_code
+            return self._send_json(HTTPStatus.OK, resp_payload)
 
         if path == "/api/auth/logout":
             session = self._get_session()
@@ -386,6 +509,28 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/privacy/purge-data":
             repo.purge_all_synced_data()
             return self._send_json(HTTPStatus.OK, {"purged": True})
+
+        if path == "/api/preferences/slack-otp-webhook":
+            try:
+                updated_user = repo.set_otp_webhook(str(body.get("otp_webhook_url", "")))
+            except ValueError as exc:
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            test_sent = False
+            if body.get("send_test") and updated_user and updated_user.get("otp_webhook_configured"):
+                try:
+                    test_code = generate_otp_code()
+                    send_slack_otp(
+                        code=test_code,
+                        user_email=updated_user["email"],
+                        user_name=updated_user["name"],
+                        slack_user_id="",
+                        user_webhook_url=repo.get_decrypted_otp_webhook(),
+                        config=self.app.config,
+                    )
+                    test_sent = True
+                except Exception as exc:
+                    return self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
+            return self._send_json(HTTPStatus.OK, {"user": updated_user, "test_sent": test_sent})
 
         return self._send_json(HTTPStatus.NOT_FOUND, {"error": "Unknown API endpoint."})
 
