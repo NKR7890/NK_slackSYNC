@@ -25,7 +25,12 @@ from slacksync.slack_client import (
     exchange_oauth_code,
     revoke_token,
 )
-from slacksync.slack_otp import generate_otp_code, send_slack_otp
+from slacksync.email_otp import (
+    generate_otp_code,
+    resolve_smtp_credentials,
+    save_encrypted_smtp_settings,
+    send_gmail_otp,
+)
 from slacksync.sync_service import run_slack_sync
 
 SESSION_COOKIE = "slacksync_session"
@@ -186,9 +191,7 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
                     "slack": repo.get_slack_connection_public(),
                     "capabilities": {
                         "slack_oauth_configured": self.app.config.slack_oauth_configured,
-                        "slack_otp_server_configured": bool(
-                            self.app.config.slack_otp_webhook_url or self.app.config.slack_otp_bot_token
-                        ),
+                        "gmail_smtp_configured": all(resolve_smtp_credentials(self.app.config)),
                         "openai_configured": self.app.config.openai_configured,
                         "openai_model": self.app.config.openai_model if self.app.config.openai_configured else "Local Extraction",
                         "read_only_scopes": list(READ_ONLY_SLACK_SCOPES),
@@ -294,8 +297,8 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
                     body.get("email", ""), body.get("name", ""), body.get("password", "")
                 )
                 repo = self.app.db.for_user(user["id"])
-                if body.get("otp_webhook_url"):
-                    user = repo.set_otp_webhook(body["otp_webhook_url"]) or user
+                if body.get("otp_email"):
+                    user = repo.set_otp_email(body["otp_email"]) or user
             except ValueError as exc:
                 return self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             remember_me = bool(body.get("remember_me", False))
@@ -318,17 +321,14 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
 
             remember_me = bool(body.get("remember_me", False))
             repo = self.app.db.for_user(user["id"])
-            user_webhook = repo.get_decrypted_otp_webhook()
-            slack_pub = repo.get_slack_connection_public()
+            target_email = repo.get_effective_otp_email()
             otp_code = generate_otp_code()
 
             try:
-                delivery = send_slack_otp(
+                delivery = send_gmail_otp(
                     code=otp_code,
-                    user_email=user["email"],
+                    recipient_email=target_email,
                     user_name=user["name"],
-                    slack_user_id=slack_pub.get("slack_user_id", ""),
-                    user_webhook_url=user_webhook,
                     config=self.app.config,
                 )
             except Exception as exc:
@@ -349,8 +349,8 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
                 "expires_in_seconds": challenge["expires_in_seconds"],
                 "remember_me": remember_me,
             }
-            if delivery.get("simulated_slack_message"):
-                resp_payload["simulated_slack_message"] = delivery["simulated_slack_message"]
+            if delivery.get("simulated_email_message"):
+                resp_payload["simulated_email_message"] = delivery["simulated_email_message"]
                 resp_payload["simulated_otp_code"] = otp_code
             return self._send_json(HTTPStatus.OK, resp_payload)
 
@@ -358,7 +358,7 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
             challenge_id = str(body.get("challenge_id", "")).strip()
             otp_code = str(body.get("otp_code", "")).strip()
             if not challenge_id or not otp_code:
-                return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Challenge ID and 6-digit Slack OTP code are required."})
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Challenge ID and 6-digit Gmail OTP code are required."})
             try:
                 verified = self.app.db.verify_otp_challenge(challenge_id, otp_code)
             except ValueError as exc:
@@ -385,17 +385,13 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
             if not meta:
                 return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "No active OTP challenge found. Please log in again."})
 
-            repo = self.app.db.for_user(meta["user_id"])
-            user_webhook = repo.get_decrypted_otp_webhook()
-            slack_pub = repo.get_slack_connection_public()
+            target_email = (meta.get("otp_email") or "").strip() or meta["email"]
             otp_code = generate_otp_code()
             try:
-                delivery = send_slack_otp(
+                delivery = send_gmail_otp(
                     code=otp_code,
-                    user_email=meta["email"],
+                    recipient_email=target_email,
                     user_name=meta["name"],
-                    slack_user_id=slack_pub.get("slack_user_id", ""),
-                    user_webhook_url=user_webhook,
                     config=self.app.config,
                 )
             except Exception as exc:
@@ -416,8 +412,8 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
                 "expires_in_seconds": challenge["expires_in_seconds"],
                 "remember_me": bool(meta["remember_me"]),
             }
-            if delivery.get("simulated_slack_message"):
-                resp_payload["simulated_slack_message"] = delivery["simulated_slack_message"]
+            if delivery.get("simulated_email_message"):
+                resp_payload["simulated_email_message"] = delivery["simulated_email_message"]
                 resp_payload["simulated_otp_code"] = otp_code
             return self._send_json(HTTPStatus.OK, resp_payload)
 
@@ -510,27 +506,42 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
             repo.purge_all_synced_data()
             return self._send_json(HTTPStatus.OK, {"purged": True})
 
-        if path == "/api/preferences/slack-otp-webhook":
+        if path == "/api/preferences/gmail-otp":
             try:
-                updated_user = repo.set_otp_webhook(str(body.get("otp_webhook_url", "")))
+                updated_user = repo.get_profile()
+                if "otp_email" in body:
+                    updated_user = repo.set_otp_email(str(body.get("otp_email", "")))
+                if body.get("gmail_smtp_user") and body.get("gmail_app_password"):
+                    save_encrypted_smtp_settings(
+                        self.app.config,
+                        str(body.get("gmail_smtp_user", "")),
+                        str(body.get("gmail_app_password", "")),
+                    )
+                elif body.get("clear_smtp"):
+                    save_encrypted_smtp_settings(self.app.config, "", "")
             except ValueError as exc:
                 return self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-            test_sent = False
-            if body.get("send_test") and updated_user and updated_user.get("otp_webhook_configured"):
+
+            delivery_info: dict[str, Any] = {}
+            if body.get("send_test") and updated_user:
                 try:
                     test_code = generate_otp_code()
-                    send_slack_otp(
+                    delivery_info = send_gmail_otp(
                         code=test_code,
-                        user_email=updated_user["email"],
+                        recipient_email=repo.get_effective_otp_email(),
                         user_name=updated_user["name"],
-                        slack_user_id="",
-                        user_webhook_url=repo.get_decrypted_otp_webhook(),
                         config=self.app.config,
                     )
-                    test_sent = True
                 except Exception as exc:
                     return self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
-            return self._send_json(HTTPStatus.OK, {"user": updated_user, "test_sent": test_sent})
+            return self._send_json(
+                HTTPStatus.OK,
+                {
+                    "user": updated_user,
+                    "gmail_smtp_configured": all(resolve_smtp_credentials(self.app.config)),
+                    "delivery": delivery_info,
+                },
+            )
 
         return self._send_json(HTTPStatus.NOT_FOUND, {"error": "Unknown API endpoint."})
 

@@ -7,6 +7,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -27,6 +28,7 @@ from slacksync.crypto import (  # noqa: E402
 )
 from slacksync.db import DatabaseManager  # noqa: E402
 from slacksync.demo_data import load_demo_workspace  # noqa: E402
+from slacksync.email_otp import send_gmail_otp  # noqa: E402
 from slacksync.slack_client import (  # noqa: E402
     SlackScopeViolationError,
     build_authorize_url,
@@ -237,16 +239,21 @@ class EndToEndServerTests(unittest.TestCase):
                 self.assertTrue(me_60["session"]["remember_me"])
                 self.assertEqual(me_60["session"]["session_days"], 60)
 
-                # Reject invalid non-Slack webhook URL
-                bad_wh = urllib.request.Request(
-                    f"{base}/api/preferences/slack-otp-webhook",
-                    data=json.dumps({"otp_webhook_url": "https://evil.example.com/hook"}).encode("utf-8"),
+                # Reject invalid OTP email and accept valid Gmail OTP email
+                bad_em = urllib.request.Request(
+                    f"{base}/api/preferences/gmail-otp",
+                    data=json.dumps({"otp_email": "not-an-email"}).encode("utf-8"),
                     method="POST",
                     headers={"Content-Type": "application/json", "X-CSRF-Token": csrf},
                 )
-                with self.assertRaises(urllib.error.HTTPError) as wh_ctx:
-                    opener.open(bad_wh, timeout=5)
-                self.assertEqual(wh_ctx.exception.code, 400)
+                with self.assertRaises(urllib.error.HTTPError) as em_ctx:
+                    opener.open(bad_em, timeout=5)
+                self.assertEqual(em_ctx.exception.code, 400)
+
+                good_em = call("POST", "/api/preferences/gmail-otp", {
+                    "otp_email": "nakshatra@gmail.com",
+                }, csrf=csrf)
+                self.assertEqual(good_em["user"]["otp_email"], "nakshatra@gmail.com")
 
                 # Delete task and delete account
                 call("DELETE", f"/api/tasks/{task_id}", csrf=csrf)
@@ -256,6 +263,27 @@ class EndToEndServerTests(unittest.TestCase):
             finally:
                 httpd.shutdown()
                 httpd.server_close()
+
+    def test_gmail_smtp_otp_delivery(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = load_config(data_dir_override=Path(tmp))
+            cfg = type(cfg)(**{
+                **cfg.__dict__,
+                "gmail_smtp_user": "sender@gmail.com",
+                "gmail_app_password": "abcdefghijklmnop",
+                "smtp_host": "smtp.gmail.com",
+                "smtp_port": 465,
+            })
+            with mock.patch("smtplib.SMTP_SSL") as smtp_cls:
+                instance = smtp_cls.return_value.__enter__.return_value
+                res = send_gmail_otp("482913", "user@gmail.com", "User", cfg)
+                self.assertEqual(res["delivery_mode"], "gmail_smtp")
+                smtp_cls.assert_called_once()
+                instance.login.assert_called_once_with("sender@gmail.com", "abcdefghijklmnop")
+                instance.send_message.assert_called_once()
+                sent_msg = instance.send_message.call_args[0][0]
+                self.assertEqual(sent_msg["To"], "user@gmail.com")
+                self.assertIn("482913", sent_msg["Subject"])
 
 
 if __name__ == "__main__":

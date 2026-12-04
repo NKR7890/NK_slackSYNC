@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .crypto import decrypt_secret, encrypt_secret, hash_password, verify_password
-from .slack_otp import validate_slack_webhook_url
+from .email_otp import validate_otp_email
 
 DEFAULT_SUBJECTS: tuple[tuple[str, str], ...] = (
     ("Mathematics", "#818cf8"),
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT UNIQUE NOT NULL,
     name TEXT NOT NULL,
     password_hash TEXT NOT NULL,
-    encrypted_otp_webhook TEXT NOT NULL DEFAULT '',
+    otp_email TEXT NOT NULL DEFAULT '',
     onboarding_completed INTEGER NOT NULL DEFAULT 0,
     theme TEXT NOT NULL DEFAULT 'dark',
     calendar_pref TEXT NOT NULL DEFAULT 'month',
@@ -247,8 +247,8 @@ def init_db(db_path: Path) -> None:
         conn.executescript(SCHEMA_SQL)
         # Safe forward-compatible migrations for existing databases
         user_cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
-        if "encrypted_otp_webhook" not in user_cols:
-            conn.execute("ALTER TABLE users ADD COLUMN encrypted_otp_webhook TEXT NOT NULL DEFAULT ''")
+        if "otp_email" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN otp_email TEXT NOT NULL DEFAULT ''")
         sess_cols = {r["name"] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()}
         if "remember_me" not in sess_cols:
             conn.execute("ALTER TABLE sessions ADD COLUMN remember_me INTEGER NOT NULL DEFAULT 0")
@@ -405,7 +405,7 @@ class DatabaseManager:
         try:
             row = conn.execute(
                 """
-                SELECT c.*, u.email, u.name, u.encrypted_otp_webhook
+                SELECT c.*, u.email, u.name, u.otp_email
                 FROM otp_challenges c
                 JOIN users u ON u.id = c.user_id
                 WHERE c.id = ?
@@ -427,7 +427,7 @@ class DatabaseManager:
             if datetime.fromisoformat(row["expires_at"]) < datetime.now(timezone.utc):
                 conn.execute("DELETE FROM otp_challenges WHERE id = ?", (challenge_id,))
                 conn.commit()
-                raise ValueError("Slack OTP code has expired. Please request a new code.")
+                raise ValueError("Gmail OTP code has expired. Please request a new code.")
             if row["attempts"] >= 5:
                 conn.execute("DELETE FROM otp_challenges WHERE id = ?", (challenge_id,))
                 conn.commit()
@@ -446,7 +446,7 @@ class DatabaseManager:
                     (new_attempts, challenge_id),
                 )
                 conn.commit()
-                raise ValueError(f"Invalid Slack OTP code ({5 - new_attempts} attempts remaining).")
+                raise ValueError(f"Invalid Gmail OTP code ({5 - new_attempts} attempts remaining).")
 
             conn.execute("DELETE FROM otp_challenges WHERE id = ?", (challenge_id,))
             conn.commit()
@@ -522,7 +522,7 @@ class DatabaseManager:
     @staticmethod
     def _sanitize_user(row: sqlite3.Row) -> dict[str, Any]:
         keys = row.keys()
-        has_webhook = bool(row["encrypted_otp_webhook"]) if "encrypted_otp_webhook" in keys else False
+        otp_email = row["otp_email"] if "otp_email" in keys else ""
         return {
             "id": row["id"],
             "email": row["email"],
@@ -532,7 +532,7 @@ class DatabaseManager:
             "calendar_pref": row["calendar_pref"],
             "reminder_lead_days": row["reminder_lead_days"],
             "browser_notifications": bool(row["browser_notifications"]),
-            "otp_webhook_configured": has_webhook,
+            "otp_email": otp_email or row["email"],
             "created_at": row["created_at"],
         }
 
@@ -559,29 +559,28 @@ class UserScopedRepo:
         finally:
             conn.close()
 
-    def set_otp_webhook(self, webhook_url: str) -> dict[str, Any] | None:
-        clean = validate_slack_webhook_url(webhook_url)
-        encrypted = encrypt_secret(clean, self.secret_key) if clean else ""
+    def set_otp_email(self, otp_email: str) -> dict[str, Any] | None:
+        clean = validate_otp_email(otp_email)
         conn = self._conn()
         try:
             conn.execute(
-                "UPDATE users SET encrypted_otp_webhook = ? WHERE id = ?",
-                (encrypted, self.user_id),
+                "UPDATE users SET otp_email = ? WHERE id = ?",
+                (clean, self.user_id),
             )
             conn.commit()
             return self.get_profile()
         finally:
             conn.close()
 
-    def get_decrypted_otp_webhook(self) -> str:
+    def get_effective_otp_email(self) -> str:
         conn = self._conn()
         try:
             row = conn.execute(
-                "SELECT encrypted_otp_webhook FROM users WHERE id = ?", (self.user_id,)
+                "SELECT email, otp_email FROM users WHERE id = ?", (self.user_id,)
             ).fetchone()
-            if not row or not row["encrypted_otp_webhook"]:
+            if not row:
                 return ""
-            return decrypt_secret(row["encrypted_otp_webhook"], self.secret_key)
+            return (row["otp_email"] or "").strip() or row["email"]
         finally:
             conn.close()
 

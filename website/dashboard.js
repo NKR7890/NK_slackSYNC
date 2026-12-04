@@ -242,17 +242,17 @@
       return {
         requires_otp: true,
         challenge_id: store._pendingOtp.challenge_id,
-        delivery_mode: "slack_simulator",
-        delivery_target: "Slack OTP Simulator (Static Preview)",
+        delivery_mode: "gmail_simulator",
+        delivery_target: `Gmail OTP Simulator (${store.user.otp_email || store.user.email})`,
         expires_in_seconds: 300,
         remember_me: Boolean(body.remember_me),
-        simulated_slack_message: `🔐 *SlackSync Login Verification (OTP)*\nAccount: ${store.user.email}\nYour 6-digit Slack OTP code is: *${code}*`,
+        simulated_email_message: `To: ${store.user.otp_email || store.user.email}\nSubject: SlackSync Login OTP: ${code}\n\nYour 6-digit Gmail OTP code is: ${code}`,
         simulated_otp_code: code,
       };
     }
     if (url === "/api/auth/verify-otp") {
       if (!store._pendingOtp || store._pendingOtp.challenge_id !== body.challenge_id || store._pendingOtp.code !== String(body.otp_code || "").trim()) {
-        throw new Error("Invalid Slack OTP code.");
+        throw new Error("Invalid Gmail OTP code.");
       }
       const remember = Boolean(store._pendingOtp.remember_me);
       const days = remember ? 60 : 1;
@@ -271,11 +271,11 @@
       return {
         requires_otp: true,
         challenge_id: store._pendingOtp.challenge_id,
-        delivery_mode: "slack_simulator",
-        delivery_target: "Slack OTP Simulator (Static Preview)",
+        delivery_mode: "gmail_simulator",
+        delivery_target: `Gmail OTP Simulator (${store.user.otp_email || store.user.email})`,
         expires_in_seconds: 300,
         remember_me: remember,
-        simulated_slack_message: `🔐 *SlackSync Login Verification (OTP)*\nAccount: ${store.user.email}\nYour 6-digit Slack OTP code is: *${code}*`,
+        simulated_email_message: `To: ${store.user.otp_email || store.user.email}\nSubject: SlackSync Login OTP: ${code}\n\nYour 6-digit Gmail OTP code is: ${code}`,
         simulated_otp_code: code,
       };
     }
@@ -286,6 +286,7 @@
       store.rememberMe = remember;
       store.sessionExpiresAt = Date.now() + days * 86400 * 1000;
       if (body.email) store.user.email = body.email;
+      if (body.otp_email) store.user.otp_email = body.otp_email;
       if (body.name) store.user.name = body.name;
       store.user.onboarding_completed = false;
       saveStaticStore(store);
@@ -310,7 +311,7 @@
         slack: { connected: false, status: "disconnected", team_name: "", scopes: [], last_error: "", last_synced_at: "" },
         capabilities: {
           slack_oauth_configured: false,
-          slack_otp_server_configured: false,
+          gmail_smtp_configured: false,
           openai_configured: false,
           openai_model: "Static Preview (Browser Local)",
           read_only_scopes: ["channels:read", "channels:history", "groups:read", "groups:history", "im:read", "im:history", "mpim:read", "mpim:history", "files:read", "users:read", "team:read"],
@@ -566,8 +567,8 @@
       `A 6-digit verification code was sent via ${otpData.delivery_target}. Valid for 5 minutes.`;
 
     const simBox = document.getElementById("otpSimBox");
-    if (otpData.simulated_slack_message) {
-      document.getElementById("otpSimText").textContent = otpData.simulated_slack_message;
+    if (otpData.simulated_email_message) {
+      document.getElementById("otpSimText").textContent = otpData.simulated_email_message;
       simBox.classList.remove("hidden");
     } else {
       simBox.classList.add("hidden");
@@ -586,7 +587,7 @@
     const tabLogin = document.getElementById("tabLogin");
     const tabSignup = document.getElementById("tabSignup");
     const nameWrap = document.getElementById("signupNameWrap");
-    const webhookWrap = document.getElementById("signupWebhookWrap");
+    const otpEmailWrap = document.getElementById("signupOtpEmailWrap");
     const submitBtn = document.getElementById("authSubmitBtn");
 
     function setMode(mode) {
@@ -595,8 +596,8 @@
       tabLogin.classList.toggle("active", mode === "login");
       tabSignup.classList.toggle("active", mode === "signup");
       nameWrap.classList.toggle("hidden", mode === "login");
-      webhookWrap.classList.toggle("hidden", mode === "login");
-      submitBtn.textContent = mode === "login" ? "Send Slack OTP & Continue" : "Create Private Account";
+      otpEmailWrap.classList.toggle("hidden", mode === "login");
+      submitBtn.textContent = mode === "login" ? "Send Gmail OTP & Continue" : "Create Private Account";
       document.getElementById("authError").classList.add("hidden");
     }
 
@@ -616,8 +617,8 @@
         };
         if (state.authMode === "signup") {
           payload.name = document.getElementById("authName").value;
-          const wh = document.getElementById("authOtpWebhook").value.trim();
-          if (wh) payload.otp_webhook_url = wh;
+          const otpEmail = document.getElementById("authOtpEmail").value.trim();
+          if (otpEmail) payload.otp_email = otpEmail;
           const res = await api("/api/auth/signup", { method: "POST", body: JSON.stringify(payload) });
           state.authenticated = true;
           state.csrfToken = res.csrf_token;
@@ -656,7 +657,7 @@
         state.csrfToken = res.csrf_token;
         state.pendingOtpChallenge = null;
         showCredentialsStep();
-        toast(res.session_days >= 60 ? "Verified! Staying signed in for 2 months (60 days)." : "Slack OTP verified!");
+        toast(res.session_days >= 60 ? "Gmail OTP verified! Staying signed in for 2 months (60 days)." : "Gmail OTP verified!");
         await loadDashboard();
       } catch (err) {
         errEl.textContent = err.message;
@@ -674,7 +675,7 @@
           body: JSON.stringify({ challenge_id: state.pendingOtpChallenge.challenge_id }),
         });
         showOtpStep(res);
-        toast("New Slack OTP sent.");
+        toast("New 6-digit OTP sent to your Gmail.");
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove("hidden");
@@ -2052,16 +2053,18 @@
         </section>
 
         <section class="panel">
-          <h3>Slack Login OTP Delivery (Required Every Login)</h3>
+          <h3>Gmail Login OTP Delivery (Required Every Login)</h3>
           <p style="color:var(--text-muted);font-size:0.86rem;">
-            Status: <strong>${d.user.otp_webhook_configured || d.capabilities.slack_otp_server_configured ? "Live Slack OTP Configured" : "Simulator Fallback (No Webhook Set)"}</strong>.
-            Save an encrypted Slack Incoming Webhook URL below to receive 6-digit login OTPs directly in Slack.
+            Recipient Gmail: <strong>${esc(d.user.otp_email || d.user.email)}</strong> &bull;
+            SMTP: <strong>${d.capabilities.gmail_smtp_configured ? "Gmail SMTP Ready (Live Email)" : "Simulator Fallback"}</strong>
           </p>
-          <form id="otpWebhookForm" style="display:flex;flex-direction:column;gap:8px;">
-            <input id="setOtpWebhookInput" class="input" type="url" placeholder="https://hooks.slack.com/services/..." />
+          <form id="gmailOtpForm" style="display:flex;flex-direction:column;gap:8px;">
+            <input id="setOtpEmailInput" class="input" type="email" value="${esc(d.user.otp_email || d.user.email)}" placeholder="Recipient Gmail (e.g. you@gmail.com)" />
+            <input id="setSmtpUserInput" class="input" type="email" placeholder="Sender Gmail (for SMTP, e.g. you@gmail.com)" />
+            <input id="setSmtpAppPwInput" class="input" type="password" placeholder="16-char Gmail App Password (optional if set in .env)" />
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-primary btn-sm" type="submit">Save &amp; Send Test OTP</button>
-              ${d.user.otp_webhook_configured ? `<button id="clearOtpWebhookBtn" class="btn btn-danger btn-sm" type="button">Remove Webhook</button>` : ""}
+              <button class="btn btn-primary btn-sm" type="submit">Save &amp; Send Test Gmail OTP</button>
+              ${d.capabilities.gmail_smtp_configured ? `<button id="clearSmtpBtn" class="btn btn-danger btn-sm" type="button">Clear Saved SMTP</button>` : ""}
             </div>
           </form>
         </section>
@@ -2096,28 +2099,39 @@
       </div>
     `;
 
-    document.getElementById("otpWebhookForm")?.addEventListener("submit", async (e) => {
+    document.getElementById("gmailOtpForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const url = document.getElementById("setOtpWebhookInput").value.trim();
-      if (!url) return;
       try {
-        const res = await api("/api/preferences/slack-otp-webhook", {
+        const payload = {
+          otp_email: document.getElementById("setOtpEmailInput").value.trim(),
+          gmail_smtp_user: document.getElementById("setSmtpUserInput").value.trim(),
+          gmail_app_password: document.getElementById("setSmtpAppPwInput").value.trim(),
+          send_test: true,
+        };
+        const res = await api("/api/preferences/gmail-otp", {
           method: "POST",
-          body: JSON.stringify({ otp_webhook_url: url, send_test: true }),
+          body: JSON.stringify(payload),
         });
         await loadDashboard();
-        toast(res.test_sent ? "Slack OTP webhook saved and test OTP sent to Slack!" : "Slack OTP webhook saved.");
+        const mode = res.delivery?.delivery_mode;
+        if (mode === "gmail_smtp") {
+          toast("Test 6-digit OTP email sent to your Gmail!");
+        } else if (res.delivery?.simulated_email_message) {
+          toast("Saved recipient email. Simulator test OTP: " + res.delivery.simulated_email_message.split(": ").pop());
+        } else {
+          toast("Gmail OTP settings saved.");
+        }
       } catch (err) {
         toast(err.message);
       }
     });
-    document.getElementById("clearOtpWebhookBtn")?.addEventListener("click", async () => {
-      await api("/api/preferences/slack-otp-webhook", {
+    document.getElementById("clearSmtpBtn")?.addEventListener("click", async () => {
+      await api("/api/preferences/gmail-otp", {
         method: "POST",
-        body: JSON.stringify({ otp_webhook_url: "" }),
+        body: JSON.stringify({ clear_smtp: true }),
       });
       await loadDashboard();
-      toast("Slack OTP webhook removed.");
+      toast("Saved Gmail SMTP credentials cleared.");
     });
 
     document.getElementById("setConnBtn")?.addEventListener("click", startSlackOAuth);

@@ -19,7 +19,7 @@
         <span id="runtimeModeBadge" class="badge badge-emerald" style="margin-left: auto;">Read-Only</span>
       </div>
       <p style="color: var(--text-muted); font-size: 0.9rem; margin: 10px 0 0;">
-        Private AI productivity web workspace for your Slack tasks, deadlines, calendar, and documents. Every login requires a Slack OTP.
+        Private AI productivity web workspace for your Slack tasks, deadlines, calendar, and documents. Every login sends an OTP to your Gmail.
       </p>
 
       <div id="staticModeNotice" class="task-card hidden" style="margin-top: 14px; border-color: rgba(245,158,11,0.45); background: rgba(245,158,11,0.08);">
@@ -34,7 +34,7 @@
       </div>
 
       <div id="authTabsWrap" class="auth-tabs">
-        <button id="tabLogin" class="auth-tab active" type="button">Log In (Slack OTP)</button>
+        <button id="tabLogin" class="auth-tab active" type="button">Log In (Gmail OTP)</button>
         <button id="tabSignup" class="auth-tab" type="button">Create Account</button>
       </div>
 
@@ -45,49 +45,49 @@
         </div>
         <div class="field">
           <label for="authEmail">Email Address</label>
-          <input id="authEmail" class="input" type="email" required placeholder="you@university.edu" />
+          <input id="authEmail" class="input" type="email" required placeholder="you@gmail.com" />
         </div>
         <div class="field">
           <label for="authPassword">Password (min 8 characters)</label>
           <input id="authPassword" class="input" type="password" required minlength="8" placeholder="••••••••" />
         </div>
-        <div id="signupWebhookWrap" class="field hidden">
-          <label for="authOtpWebhook">Slack OTP Webhook URL (Optional &mdash; for live Slack OTP delivery)</label>
-          <input id="authOtpWebhook" class="input" type="url" placeholder="https://hooks.slack.com/services/..." />
+        <div id="signupOtpEmailWrap" class="field hidden">
+          <label for="authOtpEmail">Gmail Address for Login OTPs (Optional &mdash; defaults to your login email)</label>
+          <input id="authOtpEmail" class="input" type="email" placeholder="yourname@gmail.com" />
         </div>
         <label class="check-row">
           <input id="authRememberMe" type="checkbox" checked />
           <span>Stay signed in for 2 months (60 days)</span>
         </label>
         <div id="authError" class="badge badge-rose hidden" style="width: 100%; justify-content: flex-start; border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; white-space: normal;"></div>
-        <button id="authSubmitBtn" class="btn btn-primary" style="width: 100%;" type="submit">Send Slack OTP &amp; Continue</button>
+        <button id="authSubmitBtn" class="btn btn-primary" style="width: 100%;" type="submit">Send Gmail OTP &amp; Continue</button>
       </form>
 
-      <!-- Step 2: Slack OTP Verification Form -->
+      <!-- Step 2: Gmail OTP Verification Form -->
       <form id="otpForm" class="hidden" style="margin-top: 16px;">
         <div class="task-card" style="border-color: var(--border-strong); margin-bottom: 14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-            <span class="badge badge-cyan">Slack 2-Step Verification</span>
+            <span class="badge badge-cyan">Gmail 2-Step Verification</span>
             <span id="otpSessionBadge" class="badge">24h Session</span>
           </div>
           <div id="otpDeliveryInfo" style="font-size:0.84rem;color:var(--text-muted);">
-            Enter the 6-digit verification code sent to your Slack.
+            Enter the 6-digit verification code sent to your Gmail account.
           </div>
         </div>
 
         <div id="otpSimBox" class="task-card hidden" style="border-color: rgba(0,240,255,0.35); background: rgba(0,240,255,0.06); margin-bottom: 14px;">
-          <div style="font-size:0.74rem;font-family:var(--mono);color:var(--cyan);margin-bottom:4px;">SLACK OTP SIMULATOR (NO WEBHOOK SET YET)</div>
+          <div style="font-size:0.74rem;font-family:var(--mono);color:var(--cyan);margin-bottom:4px;">GMAIL OTP SIMULATOR (CONFIGURE GMAIL APP PASSWORD IN SETTINGS FOR REAL EMAIL)</div>
           <div id="otpSimText" style="font-family:var(--mono);font-size:0.8rem;color:var(--text);white-space:pre-wrap;"></div>
         </div>
 
         <div class="field">
-          <label for="otpCodeInput">6-Digit Slack OTP Code</label>
+          <label for="otpCodeInput">6-Digit Gmail OTP Code</label>
           <input id="otpCodeInput" class="input otp-input" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" autocomplete="one-time-code" />
         </div>
         <div id="otpError" class="badge badge-rose hidden" style="width: 100%; justify-content: flex-start; border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; white-space: normal;"></div>
-        <button id="otpVerifyBtn" class="btn btn-primary" style="width: 100%; margin-bottom: 10px;" type="submit">Verify Slack OTP &amp; Sign In</button>
+        <button id="otpVerifyBtn" class="btn btn-primary" style="width: 100%; margin-bottom: 10px;" type="submit">Verify Gmail OTP &amp; Sign In</button>
         <div style="display:flex;gap:8px;">
-          <button id="otpResendBtn" class="btn btn-secondary btn-sm" style="flex:1;" type="button">Resend Slack OTP</button>
+          <button id="otpResendBtn" class="btn btn-secondary btn-sm" style="flex:1;" type="button">Resend Gmail OTP</button>
           <button id="otpBackBtn" class="btn btn-secondary btn-sm" style="flex:1;" type="button">Back to Login</button>
         </div>
       </form>

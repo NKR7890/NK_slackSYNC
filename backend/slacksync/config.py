@@ -83,8 +83,10 @@ class AppConfig:
     slack_client_id: str
     slack_client_secret: str
     slack_redirect_uri: str
-    slack_otp_webhook_url: str
-    slack_otp_bot_token: str
+    gmail_smtp_user: str
+    gmail_app_password: str
+    smtp_host: str
+    smtp_port: int
     openai_api_key: str
     openai_base_url: str
     openai_model: str
@@ -136,8 +138,10 @@ def load_config(data_dir_override: Path | None = None) -> AppConfig:
         slack_redirect_uri=os.environ.get(
             "SLACK_REDIRECT_URI", f"http://{host}:{port}/api/slack/callback"
         ).strip(),
-        slack_otp_webhook_url=os.environ.get("SLACK_OTP_WEBHOOK_URL", "").strip(),
-        slack_otp_bot_token=os.environ.get("SLACK_OTP_BOT_TOKEN", "").strip(),
+        gmail_smtp_user=os.environ.get("GMAIL_SMTP_USER", "").strip(),
+        gmail_app_password=os.environ.get("GMAIL_APP_PASSWORD", "").replace(" ", "").strip(),
+        smtp_host=os.environ.get("SMTP_HOST", "smtp.gmail.com").strip(),
+        smtp_port=int(os.environ.get("SMTP_PORT", "465")),
         openai_api_key=os.environ.get("OPENAI_API_KEY", "").strip(),
         openai_base_url=os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/"),
         openai_model=os.environ.get("OPENAI_MODEL", "gpt-4o-mini").strip(),
