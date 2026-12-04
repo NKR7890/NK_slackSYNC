@@ -433,6 +433,23 @@ class SlackSyncRequestHandler(BaseHTTPRequestHandler):
             return
         _, repo = auth
 
+        if path == "/api/auth/logout-and-wipe":
+            mode = str(body.get("mode", "full")).strip().lower()
+            if mode not in ("full", "data_only"):
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid wipe mode."})
+            token = repo.get_decrypted_slack_token()
+            if token:
+                revoke_token(token)
+            repo.purge_all_synced_data()
+            repo.revoke_all_user_sessions()
+            if mode == "full":
+                repo.delete_account_permanently()
+            return self._send_json(
+                HTTPStatus.OK,
+                {"authenticated": False, "wiped": True, "mode": mode},
+                headers={"Set-Cookie": self._session_cookie_header("", clear=True)},
+            )
+
         if path == "/api/slack/sync":
             try:
                 result = run_slack_sync(repo, self.app.config)

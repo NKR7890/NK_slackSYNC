@@ -463,6 +463,25 @@
       saveStaticStore(store);
       return { purged: true };
     }
+    if (url === "/api/auth/logout-and-wipe") {
+      const mode = body.mode || "full";
+      if (mode === "full") {
+        localStorage.removeItem(STATIC_KEY);
+      } else {
+        store.loggedIn = false;
+        store.rememberMe = false;
+        store.sessionExpiresAt = 0;
+        store.tasks = [];
+        store.summaries = [];
+        store.documents = [];
+        store.calendar_events = [];
+        store.reminders = [];
+        store.notifications = [];
+        store.categories = defaultStaticStore().categories;
+        saveStaticStore(store);
+      }
+      return { authenticated: false, wiped: true, mode };
+    }
     if (url === "/api/account" && method === "DELETE") {
       localStorage.removeItem(STATIC_KEY);
       return { deleted: true };
@@ -2093,6 +2112,7 @@
             <button id="setLoadDemo" class="btn btn-secondary btn-sm" type="button">Load Sample Demo Data</button>
             <button id="setClearDemo" class="btn btn-secondary btn-sm" type="button">Clear Demo Data</button>
             <button id="setPurgeData" class="btn btn-danger btn-sm" type="button">Delete All Synced Data</button>
+            <button id="setLogoutWipe" class="btn btn-danger btn-sm" type="button">Sign Out &amp; Remove All Data</button>
             <button id="setDeleteAccount" class="btn btn-danger btn-sm" type="button">Permanently Delete Account</button>
           </div>
         </section>
@@ -2157,6 +2177,7 @@
       await loadDashboard();
       toast("All synced data permanently deleted.");
     });
+    document.getElementById("setLogoutWipe").addEventListener("click", openLogoutWipeModal);
     document.getElementById("setDeleteAccount").addEventListener("click", async () => {
       if (!confirm("Permanently delete your SlackSync account and all private data? This cannot be undone.")) return;
       await api("/api/account", { method: "DELETE" });
@@ -2252,12 +2273,56 @@
     });
   });
 
+  function openLogoutWipeModal() {
+    openModal(
+      "Sign Out & Remove All Data",
+      `
+        <div class="task-card" style="border-color: var(--border-strong); background: rgba(229,9,20,0.08); margin-bottom: 14px;">
+          <strong style="color: var(--accent-hover);">Permanent Privacy Wipe</strong>
+          <p style="margin:6px 0 0;font-size:0.86rem;color:var(--text-muted);">
+            This revokes your Slack OAuth token, cancels all active 60-day sessions, clears local browser cache, and permanently deletes all your tasks, AI summaries, documents, calendar events, reminders, and custom categories.
+          </p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <button id="confirmWipeFullBtn" class="btn btn-primary" type="button">Sign Out &amp; Remove All Data + Account</button>
+          <button id="confirmWipeDataBtn" class="btn btn-danger" type="button">Sign Out &amp; Wipe Workspace Data Only (Keep Login)</button>
+          <button id="cancelWipeBtn" class="btn btn-secondary" type="button">Cancel</button>
+        </div>
+      `
+    );
+
+    async function executeWipe(mode) {
+      await api("/api/auth/logout-and-wipe", {
+        method: "POST",
+        body: JSON.stringify({ mode }),
+      });
+      localStorage.removeItem(STATIC_KEY);
+      state.authenticated = false;
+      state.csrfToken = "";
+      state.dashboard = null;
+      closeModal();
+      showAuthScreen();
+      toast(
+        mode === "full"
+          ? "Signed out and permanently erased your account and all data."
+          : "Signed out and wiped all workspace data."
+      );
+    }
+
+    document.getElementById("confirmWipeFullBtn").addEventListener("click", () => executeWipe("full"));
+    document.getElementById("confirmWipeDataBtn").addEventListener("click", () => executeWipe("data_only"));
+    document.getElementById("cancelWipeBtn").addEventListener("click", closeModal);
+  }
+
   document.getElementById("logoutBtn").addEventListener("click", async () => {
     await api("/api/auth/logout", { method: "POST", body: "{}" });
     state.authenticated = false;
+    state.csrfToken = "";
     state.dashboard = null;
     showAuthScreen();
   });
+
+  document.getElementById("logoutWipeBtn").addEventListener("click", openLogoutWipeModal);
 
   document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
   document.getElementById("modalBackdrop").addEventListener("click", (e) => {

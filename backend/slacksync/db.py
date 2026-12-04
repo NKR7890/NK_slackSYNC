@@ -1424,8 +1424,18 @@ class UserScopedRepo:
                 "ai_summaries",
                 "slack_conversations",
                 "slack_connections",
+                "otp_challenges",
             ):
                 conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (self.user_id,))
+            conn.execute("DELETE FROM categories WHERE user_id = ? AND is_default = 0", (self.user_id,))
+            conn.commit()
+        finally:
+            conn.close()
+
+    def revoke_all_user_sessions(self) -> None:
+        conn = self._conn()
+        try:
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (self.user_id,))
             conn.commit()
         finally:
             conn.close()

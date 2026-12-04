@@ -255,11 +255,50 @@ class EndToEndServerTests(unittest.TestCase):
                 }, csrf=csrf)
                 self.assertEqual(good_em["user"]["otp_email"], "nakshatra@gmail.com")
 
-                # Delete task and delete account
-                call("DELETE", f"/api/tasks/{task_id}", csrf=csrf)
-                call("DELETE", "/api/account", csrf=csrf)
-                me = call("GET", "/api/auth/me")
-                self.assertFalse(me["authenticated"])
+                # Test logout-and-wipe (data_only first, then re-login and test full wipe)
+                wipe_no_csrf = urllib.request.Request(
+                    f"{base}/api/auth/logout-and-wipe",
+                    data=json.dumps({"mode": "data_only"}).encode("utf-8"),
+                    method="POST",
+                    headers={"Content-Type": "application/json"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as w_ctx:
+                    opener.open(wipe_no_csrf, timeout=5)
+                self.assertEqual(w_ctx.exception.code, 403)
+
+                wipe_data = call("POST", "/api/auth/logout-and-wipe", {"mode": "data_only"}, csrf=csrf)
+                self.assertTrue(wipe_data["wiped"])
+                self.assertFalse(call("GET", "/api/auth/me")["authenticated"])
+
+                # Log back in via Gmail OTP -> verify workspace data was wiped, then do full wipe (account + data)
+                relogin = call("POST", "/api/auth/login", {
+                    "email": "student@slacksync.dev",
+                    "password": "StrongPassword123",
+                })
+                reverified = call("POST", "/api/auth/verify-otp", {
+                    "challenge_id": relogin["challenge_id"],
+                    "otp_code": relogin["simulated_otp_code"],
+                })
+                csrf = reverified["csrf_token"]
+                dash_clean = call("GET", "/api/dashboard")
+                self.assertEqual(dash_clean["tasks"], [])
+                self.assertEqual(dash_clean["reminders"], [])
+                self.assertEqual(dash_clean["calendar_events"], [])
+
+                wipe_full = call("POST", "/api/auth/logout-and-wipe", {"mode": "full"}, csrf=csrf)
+                self.assertTrue(wipe_full["wiped"])
+                self.assertFalse(call("GET", "/api/auth/me")["authenticated"])
+
+                # Account must no longer exist
+                dead_login = urllib.request.Request(
+                    f"{base}/api/auth/login",
+                    data=json.dumps({"email": "student@slacksync.dev", "password": "StrongPassword123"}).encode("utf-8"),
+                    method="POST",
+                    headers={"Content-Type": "application/json"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as dl_ctx:
+                    opener.open(dead_login, timeout=5)
+                self.assertEqual(dl_ctx.exception.code, 401)
             finally:
                 httpd.shutdown()
                 httpd.server_close()
